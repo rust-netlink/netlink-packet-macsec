@@ -13,12 +13,11 @@ use netlink_packet_macsec::{
     MacsecAttribute, MacsecCmd, MacsecMessage, MacsecSecyAttribute,
 };
 
-let message = MacsecMessage {
-    cmd: MacsecCmd::GetTxSc,
-    attributes: vec![MacsecAttribute::Secy(vec![
+let message = MacsecMessage::new(MacsecCmd::GetTxSc).with_attributes(vec![
+    MacsecAttribute::Secy(vec![
         MacsecSecyAttribute::Sci(0x0ed1490827840001),
-    ])],
-};
+    ]),
+]);
 ```
 
 License: MIT

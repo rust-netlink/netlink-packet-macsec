@@ -107,20 +107,14 @@ fn test_parse_kernel_dump_request() {
         0x00, // genlmsghdr: MACSEC_CMD_GET_TXSC, version 1
     ];
 
-    assert_parse_and_emit(
-        &raw,
-        &MacsecMessage {
-            cmd: MacsecCmd::GetTxSc,
-            attributes: vec![],
-        },
-    );
+    assert_parse_and_emit(&raw, &MacsecMessage::new(MacsecCmd::GetTxSc));
 }
 
 #[test]
 fn test_emit_add_txsa() {
-    let message = MacsecMessage {
-        cmd: MacsecCmd::AddTxSa,
-        attributes: vec![
+    let message = MacsecMessage::from_parts(
+        MacsecCmd::AddTxSa,
+        vec![
             MacsecAttribute::IfIndex(3),
             MacsecAttribute::SaConfig(vec![
                 MacsecSaAttribute::An(0),
@@ -130,7 +124,7 @@ fn test_emit_add_txsa() {
                 MacsecSaAttribute::Active(true),
             ]),
         ],
-    };
+    );
 
     let mut buffer = Vec::new();
     GenlHeader {
@@ -148,13 +142,13 @@ fn test_emit_add_txsa() {
 
 #[test]
 fn test_emit_add_rxsc() {
-    let message = MacsecMessage {
-        cmd: MacsecCmd::AddRxSc,
-        attributes: vec![MacsecAttribute::RxScConfig(vec![
+    let message = MacsecMessage::from_parts(
+        MacsecCmd::AddRxSc,
+        vec![MacsecAttribute::RxScConfig(vec![
             MacsecRxScAttribute::Sci(0x0ed1490827840009),
             MacsecRxScAttribute::Active(true),
         ])],
-    };
+    );
 
     let mut buffer = Vec::new();
     GenlHeader {
@@ -172,15 +166,15 @@ fn test_emit_add_rxsc() {
 
 #[test]
 fn test_emit_offload() {
-    let message = MacsecMessage {
-        cmd: MacsecCmd::UpdateOffload,
-        attributes: vec![
+    let message = MacsecMessage::from_parts(
+        MacsecCmd::UpdateOffload,
+        vec![
             MacsecAttribute::IfIndex(3),
             MacsecAttribute::Offload(vec![MacsecOffloadAttribute::Type(
                 MacSecOffload::Mac,
             )]),
         ],
-    };
+    );
 
     let mut buffer = Vec::new();
     GenlHeader {
@@ -268,4 +262,12 @@ fn test_stats_widths_are_exact() {
 #[test]
 fn test_family_name() {
     assert_eq!(MacsecMessage::family_name(), "macsec");
+}
+
+#[test]
+fn test_default_message() {
+    assert_eq!(
+        MacsecMessage::default(),
+        MacsecMessage::new(MacsecCmd::GetTxSc)
+    );
 }

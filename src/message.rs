@@ -24,9 +24,10 @@ const MACSEC_CMD_UPD_OFFLOAD: u8 = 10;
 
 /// Commands of the MACsec generic netlink family, see
 /// `enum macsec_nl_commands` of the kernel.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MacsecCmd {
+    #[default]
     GetTxSc,
     AddRxSc,
     DeleteRxSc,
@@ -79,7 +80,8 @@ impl From<MacsecCmd> for u8 {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MacsecMessage {
     pub cmd: MacsecCmd,
     pub attributes: Vec<MacsecAttribute>,
@@ -87,10 +89,19 @@ pub struct MacsecMessage {
 
 impl MacsecMessage {
     pub fn new(cmd: MacsecCmd) -> Self {
-        Self {
-            cmd,
-            attributes: Vec::new(),
-        }
+        Self::from_parts(cmd, Vec::new())
+    }
+
+    pub fn from_parts(
+        cmd: MacsecCmd,
+        attributes: Vec<MacsecAttribute>,
+    ) -> Self {
+        Self { cmd, attributes }
+    }
+
+    pub fn with_attributes(mut self, attributes: Vec<MacsecAttribute>) -> Self {
+        self.attributes = attributes;
+        self
     }
 }
 

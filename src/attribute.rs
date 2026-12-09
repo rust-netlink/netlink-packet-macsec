@@ -242,6 +242,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecAttribute {
 // plain nested attributes without a kind of their own: every element is a
 // netlink attribute whose payload is another attribute list.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MacsecSaEntry {
     /// The kernel uses the index in the list plus one as attribute kind.
     pub kind: u16,
@@ -265,6 +266,7 @@ impl Nla for MacsecSaEntry {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MacsecRxScEntry {
     /// The kernel uses the index in the list plus one as attribute kind.
     pub kind: u16,
