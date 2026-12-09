@@ -13,7 +13,7 @@
 //! };
 //!
 //! let message = MacsecMessage {
-//!     cmd: MacsecCmd::GetTxsc,
+//!     cmd: MacsecCmd::GetTxSc,
 //!     attributes: vec![MacsecAttribute::Secy(vec![
 //!         MacsecSecyAttribute::Sci(0x0ed1490827840001),
 //!     ])],
@@ -27,9 +27,9 @@ mod test;
 
 pub use attribute::{
     MacSecCipherId, MacSecOffload, MacSecValidate, MacsecAttribute,
-    MacsecOffloadAttribute, MacsecRxscAttribute, MacsecRxscList,
-    MacsecRxscStatsAttribute, MacsecSaAttribute, MacsecSaList,
+    MacsecOffloadAttribute, MacsecRxScAttribute, MacsecRxScEntry,
+    MacsecRxScStatsAttribute, MacsecSaAttribute, MacsecSaEntry,
     MacsecSaStatsAttribute, MacsecSecyAttribute, MacsecSecyStatsAttribute,
-    MacsecTxscStatsAttribute,
+    MacsecTxScStatsAttribute,
 };
 pub use message::{MacsecCmd, MacsecMessage};

@@ -14,7 +14,7 @@ use netlink_packet_macsec::{
 };
 
 let message = MacsecMessage {
-    cmd: MacsecCmd::GetTxsc,
+    cmd: MacsecCmd::GetTxSc,
     attributes: vec![MacsecAttribute::Secy(vec![
         MacsecSecyAttribute::Sci(0x0ed1490827840001),
     ])],

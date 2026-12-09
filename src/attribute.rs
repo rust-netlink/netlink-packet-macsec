@@ -152,13 +152,13 @@ const MACSEC_ATTR_OFFLOAD: u16 = 9;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MacsecAttribute {
-    Ifindex(u32),
-    RxscConfig(Vec<MacsecRxscAttribute>),
+    IfIndex(u32),
+    RxScConfig(Vec<MacsecRxScAttribute>),
     SaConfig(Vec<MacsecSaAttribute>),
     Secy(Vec<MacsecSecyAttribute>),
-    TxsaList(Vec<MacsecSaList>),
-    RxscList(Vec<MacsecRxscList>),
-    TxscStats(Vec<MacsecTxscStatsAttribute>),
+    TxSaList(Vec<MacsecSaEntry>),
+    RxScList(Vec<MacsecRxScEntry>),
+    TxScStats(Vec<MacsecTxScStatsAttribute>),
     SecyStats(Vec<MacsecSecyStatsAttribute>),
     Offload(Vec<MacsecOffloadAttribute>),
     Other(DefaultNla),
@@ -167,13 +167,13 @@ pub enum MacsecAttribute {
 impl Nla for MacsecAttribute {
     fn kind(&self) -> u16 {
         match self {
-            Self::Ifindex(_) => MACSEC_ATTR_IFINDEX,
-            Self::RxscConfig(_) => MACSEC_ATTR_RXSC_CONFIG,
+            Self::IfIndex(_) => MACSEC_ATTR_IFINDEX,
+            Self::RxScConfig(_) => MACSEC_ATTR_RXSC_CONFIG,
             Self::SaConfig(_) => MACSEC_ATTR_SA_CONFIG,
             Self::Secy(_) => MACSEC_ATTR_SECY,
-            Self::TxsaList(_) => MACSEC_ATTR_TXSA_LIST,
-            Self::RxscList(_) => MACSEC_ATTR_RXSC_LIST,
-            Self::TxscStats(_) => MACSEC_ATTR_TXSC_STATS,
+            Self::TxSaList(_) => MACSEC_ATTR_TXSA_LIST,
+            Self::RxScList(_) => MACSEC_ATTR_RXSC_LIST,
+            Self::TxScStats(_) => MACSEC_ATTR_TXSC_STATS,
             Self::SecyStats(_) => MACSEC_ATTR_SECY_STATS,
             Self::Offload(_) => MACSEC_ATTR_OFFLOAD,
             Self::Other(nla) => nla.kind(),
@@ -182,13 +182,13 @@ impl Nla for MacsecAttribute {
 
     fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
         match self {
-            Self::Ifindex(value) => append_u32(out, *value),
-            Self::RxscConfig(attrs) => attrs.as_slice().emit(out)?,
+            Self::IfIndex(value) => append_u32(out, *value),
+            Self::RxScConfig(attrs) => attrs.as_slice().emit(out)?,
             Self::SaConfig(attrs) => attrs.as_slice().emit(out)?,
             Self::Secy(attrs) => attrs.as_slice().emit(out)?,
-            Self::TxsaList(list) => list.as_slice().emit(out)?,
-            Self::RxscList(list) => list.as_slice().emit(out)?,
-            Self::TxscStats(attrs) => attrs.as_slice().emit(out)?,
+            Self::TxSaList(list) => list.as_slice().emit(out)?,
+            Self::RxScList(list) => list.as_slice().emit(out)?,
+            Self::TxScStats(attrs) => attrs.as_slice().emit(out)?,
             Self::SecyStats(attrs) => attrs.as_slice().emit(out)?,
             Self::Offload(attrs) => attrs.as_slice().emit(out)?,
             Self::Other(nla) => return nla.emit_value(out),
@@ -201,22 +201,22 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecAttribute {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
         Ok(match buf.kind() {
-            MACSEC_ATTR_IFINDEX => Self::Ifindex(
+            MACSEC_ATTR_IFINDEX => Self::IfIndex(
                 parse_u32(payload).context("invalid MACSEC_ATTR_IFINDEX")?,
             ),
             MACSEC_ATTR_RXSC_CONFIG => {
-                Self::RxscConfig(parse_attributes(payload)?)
+                Self::RxScConfig(parse_attributes(payload)?)
             }
             MACSEC_ATTR_SA_CONFIG => Self::SaConfig(parse_attributes(payload)?),
             MACSEC_ATTR_SECY => Self::Secy(parse_attributes(payload)?),
             MACSEC_ATTR_TXSA_LIST => {
-                Self::TxsaList(parse_nested_sa_list(payload)?)
+                Self::TxSaList(parse_nested_sa_entries(payload)?)
             }
             MACSEC_ATTR_RXSC_LIST => {
-                Self::RxscList(parse_nested_rxsc_list(payload)?)
+                Self::RxScList(parse_nested_rx_sc_entries(payload)?)
             }
             MACSEC_ATTR_TXSC_STATS => {
-                Self::TxscStats(parse_attributes(payload)?)
+                Self::TxScStats(parse_attributes(payload)?)
             }
             MACSEC_ATTR_SECY_STATS => {
                 Self::SecyStats(parse_attributes(payload)?)
@@ -234,19 +234,19 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecAttribute {
 // plain nested attributes without a kind of their own: every element is a
 // netlink attribute whose payload is another attribute list.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MacsecSaList {
+pub struct MacsecSaEntry {
     /// The kernel uses the index in the list plus one as attribute kind.
     pub kind: u16,
     pub attributes: Vec<MacsecSaAttribute>,
 }
 
-impl MacsecSaList {
+impl MacsecSaEntry {
     pub fn new(kind: u16, attributes: Vec<MacsecSaAttribute>) -> Self {
         Self { kind, attributes }
     }
 }
 
-impl Nla for MacsecSaList {
+impl Nla for MacsecSaEntry {
     fn kind(&self) -> u16 {
         self.kind
     }
@@ -257,19 +257,19 @@ impl Nla for MacsecSaList {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MacsecRxscList {
+pub struct MacsecRxScEntry {
     /// The kernel uses the index in the list plus one as attribute kind.
     pub kind: u16,
-    pub attributes: Vec<MacsecRxscAttribute>,
+    pub attributes: Vec<MacsecRxScAttribute>,
 }
 
-impl MacsecRxscList {
-    pub fn new(kind: u16, attributes: Vec<MacsecRxscAttribute>) -> Self {
+impl MacsecRxScEntry {
+    pub fn new(kind: u16, attributes: Vec<MacsecRxScAttribute>) -> Self {
         Self { kind, attributes }
     }
 }
 
-impl Nla for MacsecRxscList {
+impl Nla for MacsecRxScEntry {
     fn kind(&self) -> u16 {
         self.kind
     }
@@ -279,12 +279,12 @@ impl Nla for MacsecRxscList {
     }
 }
 
-fn parse_nested_sa_list(
+fn parse_nested_sa_entries(
     payload: &[u8],
-) -> Result<Vec<MacsecSaList>, DecodeError> {
+) -> Result<Vec<MacsecSaEntry>, DecodeError> {
     let mut list = Vec::new();
     for nla in NlasIterator::new(payload)? {
-        list.push(MacsecSaList {
+        list.push(MacsecSaEntry {
             kind: nla.kind(),
             attributes: parse_attributes(nla.value())?,
         });
@@ -292,12 +292,12 @@ fn parse_nested_sa_list(
     Ok(list)
 }
 
-fn parse_nested_rxsc_list(
+fn parse_nested_rx_sc_entries(
     payload: &[u8],
-) -> Result<Vec<MacsecRxscList>, DecodeError> {
+) -> Result<Vec<MacsecRxScEntry>, DecodeError> {
     let mut list = Vec::new();
     for nla in NlasIterator::new(payload)? {
-        list.push(MacsecRxscList {
+        list.push(MacsecRxScEntry {
             kind: nla.kind(),
             attributes: parse_attributes(nla.value())?,
         });
@@ -454,16 +454,16 @@ const MACSEC_RXSC_ATTR_PAD: u16 = 5;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum MacsecRxscAttribute {
+pub enum MacsecRxScAttribute {
     Sci(u64),
     Active(u8),
-    SaList(Vec<MacsecSaList>),
-    Stats(Vec<MacsecRxscStatsAttribute>),
+    SaList(Vec<MacsecSaEntry>),
+    Stats(Vec<MacsecRxScStatsAttribute>),
     Pad,
     Other(DefaultNla),
 }
 
-impl Nla for MacsecRxscAttribute {
+impl Nla for MacsecRxScAttribute {
     fn kind(&self) -> u16 {
         match self {
             Self::Sci(_) => MACSEC_RXSC_ATTR_SCI,
@@ -488,7 +488,7 @@ impl Nla for MacsecRxscAttribute {
     }
 }
 
-impl<'a> Parseable<NlaBuffer<'a>> for MacsecRxscAttribute {
+impl<'a> Parseable<NlaBuffer<'a>> for MacsecRxScAttribute {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
         Ok(match buf.kind() {
@@ -500,7 +500,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecRxscAttribute {
                 parse_u8(payload).context("invalid MACSEC_RXSC_ATTR_ACTIVE")?,
             ),
             MACSEC_RXSC_ATTR_SA_LIST => {
-                Self::SaList(parse_nested_sa_list(payload)?)
+                Self::SaList(parse_nested_sa_entries(payload)?)
             }
             MACSEC_RXSC_ATTR_STATS => Self::Stats(parse_attributes(payload)?),
             MACSEC_RXSC_ATTR_PAD => Self::Pad,
@@ -748,7 +748,7 @@ const MACSEC_RXSC_STATS_ATTR_IN_PKTS_NOT_USING_SA: u16 = 9;
 const MACSEC_RXSC_STATS_ATTR_IN_PKTS_UNUSED_SA: u16 = 10;
 
 stats_attribute!(
-    MacsecRxscStatsAttribute,
+    MacsecRxScStatsAttribute,
     8,
     InOctetsValidated => MACSEC_RXSC_STATS_ATTR_IN_OCTETS_VALIDATED,
     InOctetsDecrypted => MACSEC_RXSC_STATS_ATTR_IN_OCTETS_DECRYPTED,
@@ -788,7 +788,7 @@ const MACSEC_TXSC_STATS_ATTR_OUT_OCTETS_PROTECTED: u16 = 3;
 const MACSEC_TXSC_STATS_ATTR_OUT_OCTETS_ENCRYPTED: u16 = 4;
 
 stats_attribute!(
-    MacsecTxscStatsAttribute,
+    MacsecTxScStatsAttribute,
     8,
     OutPktsProtected => MACSEC_TXSC_STATS_ATTR_OUT_PKTS_PROTECTED,
     OutPktsEncrypted => MACSEC_TXSC_STATS_ATTR_OUT_PKTS_ENCRYPTED,

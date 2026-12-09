@@ -27,34 +27,34 @@ const MACSEC_CMD_UPD_OFFLOAD: u8 = 10;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MacsecCmd {
-    GetTxsc,
-    AddRxsc,
-    DelRxsc,
-    UpdRxsc,
-    AddTxsa,
-    DelTxsa,
-    UpdTxsa,
-    AddRxsa,
-    DelRxsa,
-    UpdRxsa,
-    UpdOffload,
+    GetTxSc,
+    AddRxSc,
+    DeleteRxSc,
+    UpdateRxSc,
+    AddTxSa,
+    DeleteTxSa,
+    UpdateTxSa,
+    AddRxSa,
+    DeleteRxSa,
+    UpdateRxSa,
+    UpdateOffload,
     Other(u8),
 }
 
 impl From<u8> for MacsecCmd {
     fn from(value: u8) -> Self {
         match value {
-            MACSEC_CMD_GET_TXSC => Self::GetTxsc,
-            MACSEC_CMD_ADD_RXSC => Self::AddRxsc,
-            MACSEC_CMD_DEL_RXSC => Self::DelRxsc,
-            MACSEC_CMD_UPD_RXSC => Self::UpdRxsc,
-            MACSEC_CMD_ADD_TXSA => Self::AddTxsa,
-            MACSEC_CMD_DEL_TXSA => Self::DelTxsa,
-            MACSEC_CMD_UPD_TXSA => Self::UpdTxsa,
-            MACSEC_CMD_ADD_RXSA => Self::AddRxsa,
-            MACSEC_CMD_DEL_RXSA => Self::DelRxsa,
-            MACSEC_CMD_UPD_RXSA => Self::UpdRxsa,
-            MACSEC_CMD_UPD_OFFLOAD => Self::UpdOffload,
+            MACSEC_CMD_GET_TXSC => Self::GetTxSc,
+            MACSEC_CMD_ADD_RXSC => Self::AddRxSc,
+            MACSEC_CMD_DEL_RXSC => Self::DeleteRxSc,
+            MACSEC_CMD_UPD_RXSC => Self::UpdateRxSc,
+            MACSEC_CMD_ADD_TXSA => Self::AddTxSa,
+            MACSEC_CMD_DEL_TXSA => Self::DeleteTxSa,
+            MACSEC_CMD_UPD_TXSA => Self::UpdateTxSa,
+            MACSEC_CMD_ADD_RXSA => Self::AddRxSa,
+            MACSEC_CMD_DEL_RXSA => Self::DeleteRxSa,
+            MACSEC_CMD_UPD_RXSA => Self::UpdateRxSa,
+            MACSEC_CMD_UPD_OFFLOAD => Self::UpdateOffload,
             value => Self::Other(value),
         }
     }
@@ -63,17 +63,17 @@ impl From<u8> for MacsecCmd {
 impl From<MacsecCmd> for u8 {
     fn from(value: MacsecCmd) -> Self {
         match value {
-            MacsecCmd::GetTxsc => MACSEC_CMD_GET_TXSC,
-            MacsecCmd::AddRxsc => MACSEC_CMD_ADD_RXSC,
-            MacsecCmd::DelRxsc => MACSEC_CMD_DEL_RXSC,
-            MacsecCmd::UpdRxsc => MACSEC_CMD_UPD_RXSC,
-            MacsecCmd::AddTxsa => MACSEC_CMD_ADD_TXSA,
-            MacsecCmd::DelTxsa => MACSEC_CMD_DEL_TXSA,
-            MacsecCmd::UpdTxsa => MACSEC_CMD_UPD_TXSA,
-            MacsecCmd::AddRxsa => MACSEC_CMD_ADD_RXSA,
-            MacsecCmd::DelRxsa => MACSEC_CMD_DEL_RXSA,
-            MacsecCmd::UpdRxsa => MACSEC_CMD_UPD_RXSA,
-            MacsecCmd::UpdOffload => MACSEC_CMD_UPD_OFFLOAD,
+            MacsecCmd::GetTxSc => MACSEC_CMD_GET_TXSC,
+            MacsecCmd::AddRxSc => MACSEC_CMD_ADD_RXSC,
+            MacsecCmd::DeleteRxSc => MACSEC_CMD_DEL_RXSC,
+            MacsecCmd::UpdateRxSc => MACSEC_CMD_UPD_RXSC,
+            MacsecCmd::AddTxSa => MACSEC_CMD_ADD_TXSA,
+            MacsecCmd::DeleteTxSa => MACSEC_CMD_DEL_TXSA,
+            MacsecCmd::UpdateTxSa => MACSEC_CMD_UPD_TXSA,
+            MacsecCmd::AddRxSa => MACSEC_CMD_ADD_RXSA,
+            MacsecCmd::DeleteRxSa => MACSEC_CMD_DEL_RXSA,
+            MacsecCmd::UpdateRxSa => MACSEC_CMD_UPD_RXSA,
+            MacsecCmd::UpdateOffload => MACSEC_CMD_UPD_OFFLOAD,
             MacsecCmd::Other(value) => value,
         }
     }

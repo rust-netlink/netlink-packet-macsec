@@ -6,7 +6,7 @@ use pretty_assertions::assert_eq;
 
 use crate::{
     MacSecCipherId, MacSecOffload, MacSecValidate, MacsecAttribute, MacsecCmd,
-    MacsecMessage, MacsecOffloadAttribute, MacsecRxscAttribute,
+    MacsecMessage, MacsecOffloadAttribute, MacsecRxScAttribute,
     MacsecSaAttribute,
 };
 
@@ -89,7 +89,7 @@ fn test_parse_kernel_reply() {
 
     let header = GenlHeader::parse(&raw).unwrap();
     let message = MacsecMessage::parse_with_param(&raw[4..], header).unwrap();
-    assert_eq!(message.cmd, MacsecCmd::GetTxsc);
+    assert_eq!(message.cmd, MacsecCmd::GetTxSc);
 
     let mut emitted = Vec::new();
     header.emit(&mut emitted).unwrap();
@@ -107,7 +107,7 @@ fn test_parse_kernel_dump_request() {
     assert_parse_and_emit(
         &raw,
         &MacsecMessage {
-            cmd: MacsecCmd::GetTxsc,
+            cmd: MacsecCmd::GetTxSc,
             attributes: vec![],
         },
     );
@@ -116,9 +116,9 @@ fn test_parse_kernel_dump_request() {
 #[test]
 fn test_emit_add_txsa() {
     let message = MacsecMessage {
-        cmd: MacsecCmd::AddTxsa,
+        cmd: MacsecCmd::AddTxSa,
         attributes: vec![
-            MacsecAttribute::Ifindex(3),
+            MacsecAttribute::IfIndex(3),
             MacsecAttribute::SaConfig(vec![
                 MacsecSaAttribute::An(0),
                 MacsecSaAttribute::Pn32(1),
@@ -146,10 +146,10 @@ fn test_emit_add_txsa() {
 #[test]
 fn test_emit_add_rxsc() {
     let message = MacsecMessage {
-        cmd: MacsecCmd::AddRxsc,
-        attributes: vec![MacsecAttribute::RxscConfig(vec![
-            MacsecRxscAttribute::Sci(0x0ed1490827840009),
-            MacsecRxscAttribute::Active(1),
+        cmd: MacsecCmd::AddRxSc,
+        attributes: vec![MacsecAttribute::RxScConfig(vec![
+            MacsecRxScAttribute::Sci(0x0ed1490827840009),
+            MacsecRxScAttribute::Active(1),
         ])],
     };
 
@@ -170,9 +170,9 @@ fn test_emit_add_rxsc() {
 #[test]
 fn test_emit_offload() {
     let message = MacsecMessage {
-        cmd: MacsecCmd::UpdOffload,
+        cmd: MacsecCmd::UpdateOffload,
         attributes: vec![
-            MacsecAttribute::Ifindex(3),
+            MacsecAttribute::IfIndex(3),
             MacsecAttribute::Offload(vec![MacsecOffloadAttribute::Type(
                 MacSecOffload::Mac,
             )]),
