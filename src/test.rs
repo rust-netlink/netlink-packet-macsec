@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 use netlink_packet_core::{
-    DecodeErrorKind, Emitable, NlaBuffer, Parseable, ParseableParametrized,
+    DecodeErrorKind, Emitable, Nla, NlaBuffer, Parseable, ParseableParametrized,
 };
 use netlink_packet_generic::{GenlFamily, GenlHeader};
 use pretty_assertions::assert_eq;
@@ -9,7 +9,7 @@ use pretty_assertions::assert_eq;
 use crate::{
     MacSecCipherId, MacSecOffload, MacSecValidate, MacsecAttribute, MacsecCmd,
     MacsecMessage, MacsecOffloadAttribute, MacsecRxScAttribute,
-    MacsecSaAttribute,
+    MacsecSaAttribute, MacsecSecyAttribute,
 };
 
 /// Parse `raw` (generic netlink header followed by attributes) and check
@@ -198,6 +198,14 @@ fn test_emit_offload() {
 #[test]
 fn test_attribute_conversions() {
     assert_eq!(
+        MacSecCipherId::from(0x0080020001000001),
+        MacSecCipherId::Other(0x0080020001000001)
+    );
+    assert_eq!(
+        u64::from(MacSecCipherId::Other(0x0080020001000001)),
+        0x0080020001000001
+    );
+    assert_eq!(
         MacSecCipherId::from(0x0080C20001000004),
         MacSecCipherId::GcmAesXpn256
     );
@@ -206,6 +214,21 @@ fn test_attribute_conversions() {
     assert_eq!(u8::from(MacSecValidate::Check), 1);
     assert_eq!(MacSecOffload::from(1), MacSecOffload::Phy);
     assert_eq!(u8::from(MacSecOffload::Off), 0);
+}
+
+#[test]
+fn test_removed_default_cipher_round_trip() {
+    let raw = [12, 0, 4, 0, 0x01, 0x00, 0x00, 0x01, 0x00, 0x02, 0x80, 0x00];
+    let nla = NlaBuffer::new(&raw).unwrap();
+    let expected = MacsecSecyAttribute::CipherSuite(MacSecCipherId::Other(
+        0x0080020001000001,
+    ));
+    let parsed = MacsecSecyAttribute::parse(&nla).unwrap();
+    assert_eq!(parsed, expected);
+
+    let mut emitted = Vec::new();
+    parsed.emit(&mut emitted).unwrap();
+    assert_eq!(emitted, raw);
 }
 
 #[test]
