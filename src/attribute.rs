@@ -533,6 +533,81 @@ const MACSEC_SA_ATTR_PAD: u16 = 7;
 const MACSEC_SA_ATTR_SSCI: u16 = 8;
 const MACSEC_SA_ATTR_SALT: u16 = 9;
 
+const MACSEC_KEYID_LEN: usize = 16;
+const MACSEC_SALT_LEN: usize = 12;
+
+/// A 128-bit MACsec key identifier.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MacsecKeyId([u8; MACSEC_KEYID_LEN]);
+
+impl MacsecKeyId {
+    /// The length of a MACsec key identifier.
+    pub const LEN: usize = MACSEC_KEYID_LEN;
+
+    /// Create a key identifier from its wire representation.
+    pub const fn new(bytes: [u8; Self::LEN]) -> Self {
+        Self(bytes)
+    }
+
+    /// Return the key identifier bytes.
+    pub const fn as_bytes(&self) -> &[u8; Self::LEN] {
+        &self.0
+    }
+}
+
+impl From<[u8; MacsecKeyId::LEN]> for MacsecKeyId {
+    fn from(bytes: [u8; Self::LEN]) -> Self {
+        Self::new(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for MacsecKeyId {
+    type Error = DecodeError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self, Self::Error> {
+        let bytes = bytes
+            .try_into()
+            .map_err(|_| DecodeError::invalid_number(Self::LEN, bytes.len()))?;
+        Ok(Self(bytes))
+    }
+}
+
+/// The 96-bit salt used by an XPN MACsec secure association.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MacsecSalt([u8; MACSEC_SALT_LEN]);
+
+impl MacsecSalt {
+    /// The length of a MACsec XPN salt.
+    pub const LEN: usize = MACSEC_SALT_LEN;
+
+    /// Create a salt from its wire representation.
+    pub const fn new(bytes: [u8; Self::LEN]) -> Self {
+        Self(bytes)
+    }
+
+    /// Return the salt bytes.
+    pub const fn as_bytes(&self) -> &[u8; Self::LEN] {
+        &self.0
+    }
+}
+
+impl From<[u8; MacsecSalt::LEN]> for MacsecSalt {
+    fn from(bytes: [u8; Self::LEN]) -> Self {
+        Self::new(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for MacsecSalt {
+    type Error = DecodeError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self, Self::Error> {
+        let bytes = bytes
+            .try_into()
+            .map_err(|_| DecodeError::invalid_number(Self::LEN, bytes.len()))?;
+        Ok(Self(bytes))
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MacsecSaAttribute {
@@ -541,11 +616,11 @@ pub enum MacsecSaAttribute {
     Pn32(u32),
     Pn64(u64),
     Key(Vec<u8>),
-    KeyId(Vec<u8>),
+    KeyId(MacsecKeyId),
     Stats(Vec<MacsecSaStatsAttribute>),
     Pad,
     Ssci(u32),
-    Salt(Vec<u8>),
+    Salt(MacsecSalt),
     Other(DefaultNla),
 }
 
@@ -571,12 +646,12 @@ impl Nla for MacsecSaAttribute {
             Self::Active(value) => out.push(u8::from(*value)),
             Self::Pn32(value) => append_u32(out, *value),
             Self::Pn64(value) => append_u64(out, *value),
-            Self::Key(value) | Self::KeyId(value) | Self::Salt(value) => {
-                append_bytes(out, value);
-            }
+            Self::Key(value) => append_bytes(out, value),
+            Self::KeyId(value) => append_bytes(out, value.as_bytes()),
             Self::Stats(attrs) => attrs.as_slice().emit(out)?,
             Self::Pad => (),
             Self::Ssci(value) => append_u32_be(out, *value),
+            Self::Salt(value) => append_bytes(out, value.as_bytes()),
             Self::Other(nla) => return nla.emit_value(out),
         }
         Ok(())
@@ -607,13 +682,19 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecSaAttribute {
                 }
             }
             MACSEC_SA_ATTR_KEY => Self::Key(payload.to_vec()),
-            MACSEC_SA_ATTR_KEYID => Self::KeyId(payload.to_vec()),
+            MACSEC_SA_ATTR_KEYID => Self::KeyId(
+                MacsecKeyId::try_from(payload)
+                    .context("invalid MACSEC_SA_ATTR_KEYID")?,
+            ),
             MACSEC_SA_ATTR_STATS => Self::Stats(parse_attributes(payload)?),
             MACSEC_SA_ATTR_PAD => Self::Pad,
             MACSEC_SA_ATTR_SSCI => Self::Ssci(
                 parse_u32_be(payload).context("invalid MACSEC_SA_ATTR_SSCI")?,
             ),
-            MACSEC_SA_ATTR_SALT => Self::Salt(payload.to_vec()),
+            MACSEC_SA_ATTR_SALT => Self::Salt(
+                MacsecSalt::try_from(payload)
+                    .context("invalid MACSEC_SA_ATTR_SALT")?,
+            ),
             kind => Self::Other(
                 DefaultNla::parse(buf)
                     .context(format!("unknown MACSEC SA NLA type {kind}"))?,

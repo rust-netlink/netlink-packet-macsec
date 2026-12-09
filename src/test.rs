@@ -8,9 +8,9 @@ use pretty_assertions::assert_eq;
 
 use crate::{
     MacSecCipherId, MacSecOffload, MacSecValidate, MacsecAttribute, MacsecCmd,
-    MacsecMessage, MacsecOffloadAttribute, MacsecRxScAttribute,
+    MacsecKeyId, MacsecMessage, MacsecOffloadAttribute, MacsecRxScAttribute,
     MacsecRxScStatsAttribute, MacsecSaAttribute, MacsecSaStatsAttribute,
-    MacsecSecyAttribute,
+    MacsecSalt, MacsecSecyAttribute,
 };
 
 /// Parse `raw` (generic netlink header followed by attributes) and check
@@ -119,7 +119,7 @@ fn test_emit_add_txsa() {
             MacsecAttribute::SaConfig(vec![
                 MacsecSaAttribute::An(0),
                 MacsecSaAttribute::Pn32(1),
-                MacsecSaAttribute::KeyId(vec![1; 16]),
+                MacsecSaAttribute::KeyId(MacsecKeyId::new([1; 16])),
                 MacsecSaAttribute::Key(vec![0x10; 16]),
                 MacsecSaAttribute::Active(true),
             ]),
@@ -256,6 +256,50 @@ fn test_stats_widths_are_exact() {
     let wrong_width = [12, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     let wrong_nla = NlaBuffer::new(&wrong_width).unwrap();
     let error = MacsecSaStatsAttribute::parse(&wrong_nla).unwrap_err();
+    assert_eq!(error.kind(), DecodeErrorKind::InvalidValue);
+}
+
+#[test]
+fn test_fixed_size_sa_material() {
+    let key_id_raw = [
+        20, 0, 5, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+    ];
+    let key_id_nla = NlaBuffer::new(&key_id_raw).unwrap();
+    let key_id = MacsecSaAttribute::parse(&key_id_nla).unwrap();
+    assert_eq!(
+        key_id,
+        MacsecSaAttribute::KeyId(MacsecKeyId::new([
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+        ]))
+    );
+    let mut emitted = Vec::new();
+    key_id.emit(&mut emitted).unwrap();
+    assert_eq!(emitted, key_id_raw);
+
+    let salt_raw = [16, 0, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    let salt_nla = NlaBuffer::new(&salt_raw).unwrap();
+    let salt = MacsecSaAttribute::parse(&salt_nla).unwrap();
+    assert_eq!(
+        salt,
+        MacsecSaAttribute::Salt(MacsecSalt::new([
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+        ]))
+    );
+    let mut emitted = Vec::new();
+    salt.emit(&mut emitted).unwrap();
+    assert_eq!(emitted, salt_raw);
+}
+
+#[test]
+fn test_invalid_fixed_size_sa_material() {
+    let key_id_raw = [5, 0, 5, 0, 1];
+    let key_id_nla = NlaBuffer::new(&key_id_raw).unwrap();
+    let error = MacsecSaAttribute::parse(&key_id_nla).unwrap_err();
+    assert_eq!(error.kind(), DecodeErrorKind::InvalidValue);
+
+    let salt_raw = [5, 0, 9, 0, 1];
+    let salt_nla = NlaBuffer::new(&salt_raw).unwrap();
+    let error = MacsecSaAttribute::parse(&salt_nla).unwrap_err();
     assert_eq!(error.kind(), DecodeErrorKind::InvalidValue);
 }
 
