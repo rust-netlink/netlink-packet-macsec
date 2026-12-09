@@ -304,6 +304,22 @@ fn test_invalid_fixed_size_sa_material() {
 }
 
 #[test]
+fn test_key_material_is_redacted() {
+    let message = MacsecMessage::from_parts(
+        MacsecCmd::AddTxSa,
+        vec![MacsecAttribute::SaConfig(vec![
+            MacsecSaAttribute::Key(vec![0x81; 16]),
+            MacsecSaAttribute::Salt(MacsecSalt::new([0x82; 12])),
+        ])],
+    );
+    let debug = format!("{message:?}");
+    assert!(!debug.contains("129"));
+    assert!(!debug.contains("130"));
+    assert!(debug.contains("Key([REDACTED])"));
+    assert!(debug.contains("MacsecSalt([REDACTED])"));
+}
+
+#[test]
 fn test_family_name() {
     assert_eq!(MacsecMessage::family_name(), "macsec");
 }

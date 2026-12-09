@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 
+use std::fmt;
+
 use netlink_packet_core::{
     DecodeError, DecodeErrorKind, DefaultNla, Emitable, EncodeError,
     ErrorContext, Nla, NlaBuffer, NlasIterator, Parseable, append_bytes,
@@ -573,7 +575,7 @@ impl TryFrom<&[u8]> for MacsecKeyId {
 }
 
 /// The 96-bit salt used by an XPN MACsec secure association.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub struct MacsecSalt([u8; MACSEC_SALT_LEN]);
 
 impl MacsecSalt {
@@ -608,7 +610,13 @@ impl TryFrom<&[u8]> for MacsecSalt {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+impl fmt::Debug for MacsecSalt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("MacsecSalt([REDACTED])")
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MacsecSaAttribute {
     An(u8),
@@ -622,6 +630,26 @@ pub enum MacsecSaAttribute {
     Ssci(u32),
     Salt(MacsecSalt),
     Other(DefaultNla),
+}
+
+impl fmt::Debug for MacsecSaAttribute {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::An(value) => f.debug_tuple("An").field(value).finish(),
+            Self::Active(value) => {
+                f.debug_tuple("Active").field(value).finish()
+            }
+            Self::Pn32(value) => f.debug_tuple("Pn32").field(value).finish(),
+            Self::Pn64(value) => f.debug_tuple("Pn64").field(value).finish(),
+            Self::Key(_) => f.write_str("Key([REDACTED])"),
+            Self::KeyId(value) => f.debug_tuple("KeyId").field(value).finish(),
+            Self::Stats(value) => f.debug_tuple("Stats").field(value).finish(),
+            Self::Pad => f.write_str("Pad"),
+            Self::Ssci(value) => f.debug_tuple("Ssci").field(value).finish(),
+            Self::Salt(value) => f.debug_tuple("Salt").field(value).finish(),
+            Self::Other(value) => f.debug_tuple("Other").field(value).finish(),
+        }
+    }
 }
 
 impl Nla for MacsecSaAttribute {
