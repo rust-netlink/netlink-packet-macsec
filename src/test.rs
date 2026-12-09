@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 
-use netlink_packet_core::{Emitable, ParseableParametrized};
+use netlink_packet_core::{
+    DecodeErrorKind, Emitable, NlaBuffer, Parseable, ParseableParametrized,
+};
 use netlink_packet_generic::{GenlFamily, GenlHeader};
 use pretty_assertions::assert_eq;
 
@@ -124,7 +126,7 @@ fn test_emit_add_txsa() {
                 MacsecSaAttribute::Pn32(1),
                 MacsecSaAttribute::KeyId(vec![1; 16]),
                 MacsecSaAttribute::Key(vec![0x10; 16]),
-                MacsecSaAttribute::Active(1),
+                MacsecSaAttribute::Active(true),
             ]),
         ],
     };
@@ -149,7 +151,7 @@ fn test_emit_add_rxsc() {
         cmd: MacsecCmd::AddRxSc,
         attributes: vec![MacsecAttribute::RxScConfig(vec![
             MacsecRxScAttribute::Sci(0x0ed1490827840009),
-            MacsecRxScAttribute::Active(1),
+            MacsecRxScAttribute::Active(true),
         ])],
     };
 
@@ -204,6 +206,14 @@ fn test_attribute_conversions() {
     assert_eq!(u8::from(MacSecValidate::Check), 1);
     assert_eq!(MacSecOffload::from(1), MacSecOffload::Phy);
     assert_eq!(u8::from(MacSecOffload::Off), 0);
+}
+
+#[test]
+fn test_boolean_rejects_non_boolean() {
+    let raw = [5, 0, 2, 0, 2];
+    let nla = NlaBuffer::new(&raw).unwrap();
+    let error = MacsecSaAttribute::parse(&nla).unwrap_err();
+    assert_eq!(error.kind(), DecodeErrorKind::InvalidValue);
 }
 
 #[test]

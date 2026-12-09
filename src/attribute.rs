@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 
 use netlink_packet_core::{
-    DecodeError, DefaultNla, Emitable, EncodeError, EncodeErrorKind,
-    ErrorContext, Nla, NlaBuffer, NlasIterator, Parseable, append_bytes,
-    append_u32, append_u32_be, append_u64, append_u64_be, parse_u8, parse_u16,
-    parse_u32, parse_u32_be, parse_u64, parse_u64_be,
+    DecodeError, DecodeErrorKind, DefaultNla, Emitable, EncodeError,
+    EncodeErrorKind, ErrorContext, Nla, NlaBuffer, NlasIterator, Parseable,
+    append_bytes, append_u32, append_u32_be, append_u64, append_u64_be,
+    parse_u8, parse_u16, parse_u32, parse_u32_be, parse_u64, parse_u64_be,
 };
 
 pub(crate) fn parse_attributes<T>(buf: &[u8]) -> Result<Vec<T>, DecodeError>
@@ -19,6 +19,17 @@ where
         );
     }
     Ok(attributes)
+}
+
+fn parse_bool(payload: &[u8]) -> Result<bool, DecodeError> {
+    match parse_u8(payload)? {
+        0 => Ok(false),
+        1 => Ok(true),
+        value => Err(DecodeError::new(
+            DecodeErrorKind::InvalidValue,
+            format!("expected 0 or 1, got {value}"),
+        )),
+    }
 }
 
 const MACSEC_CIPHER_ID_GCM_AES_128: u64 = 0x0080C20001000001;
@@ -328,14 +339,14 @@ pub enum MacsecSecyAttribute {
     Window(u32),
     CipherSuite(MacSecCipherId),
     IcvLen(u8),
-    Protect(u8),
-    Replay(u8),
-    Oper(u8),
+    Protect(bool),
+    ReplayProtect(bool),
+    Oper(bool),
     Validate(MacSecValidate),
-    Encrypt(u8),
-    IncSci(u8),
-    Es(u8),
-    Scb(u8),
+    Encrypt(bool),
+    IncSci(bool),
+    Es(bool),
+    Scb(bool),
     Pad,
     Other(DefaultNla),
 }
@@ -349,7 +360,7 @@ impl Nla for MacsecSecyAttribute {
             Self::CipherSuite(_) => MACSEC_SECY_ATTR_CIPHER_SUITE,
             Self::IcvLen(_) => MACSEC_SECY_ATTR_ICV_LEN,
             Self::Protect(_) => MACSEC_SECY_ATTR_PROTECT,
-            Self::Replay(_) => MACSEC_SECY_ATTR_REPLAY,
+            Self::ReplayProtect(_) => MACSEC_SECY_ATTR_REPLAY,
             Self::Oper(_) => MACSEC_SECY_ATTR_OPER,
             Self::Validate(_) => MACSEC_SECY_ATTR_VALIDATE,
             Self::Encrypt(_) => MACSEC_SECY_ATTR_ENCRYPT,
@@ -364,15 +375,14 @@ impl Nla for MacsecSecyAttribute {
     fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
         match self {
             Self::Sci(value) => append_u64_be(out, *value),
-            Self::EncodingSa(value)
-            | Self::IcvLen(value)
-            | Self::Protect(value)
-            | Self::Replay(value)
+            Self::EncodingSa(value) | Self::IcvLen(value) => out.push(*value),
+            Self::Protect(value)
+            | Self::ReplayProtect(value)
             | Self::Oper(value)
             | Self::Encrypt(value)
             | Self::IncSci(value)
             | Self::Es(value)
-            | Self::Scb(value) => out.push(*value),
+            | Self::Scb(value) => out.push(u8::from(*value)),
             Self::Window(value) => append_u32(out, *value),
             Self::CipherSuite(value) => append_u64(out, (*value).into()),
             Self::Validate(value) => out.push((*value).into()),
@@ -409,14 +419,15 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecSecyAttribute {
                     .context("invalid MACSEC_SECY_ATTR_ICV_LEN")?,
             ),
             MACSEC_SECY_ATTR_PROTECT => Self::Protect(
-                parse_u8(payload)
+                parse_bool(payload)
                     .context("invalid MACSEC_SECY_ATTR_PROTECT")?,
             ),
-            MACSEC_SECY_ATTR_REPLAY => Self::Replay(
-                parse_u8(payload).context("invalid MACSEC_SECY_ATTR_REPLAY")?,
+            MACSEC_SECY_ATTR_REPLAY => Self::ReplayProtect(
+                parse_bool(payload)
+                    .context("invalid MACSEC_SECY_ATTR_REPLAY")?,
             ),
             MACSEC_SECY_ATTR_OPER => Self::Oper(
-                parse_u8(payload).context("invalid MACSEC_SECY_ATTR_OPER")?,
+                parse_bool(payload).context("invalid MACSEC_SECY_ATTR_OPER")?,
             ),
             MACSEC_SECY_ATTR_VALIDATE => Self::Validate(
                 parse_u8(payload)
@@ -424,18 +435,18 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecSecyAttribute {
                     .into(),
             ),
             MACSEC_SECY_ATTR_ENCRYPT => Self::Encrypt(
-                parse_u8(payload)
+                parse_bool(payload)
                     .context("invalid MACSEC_SECY_ATTR_ENCRYPT")?,
             ),
             MACSEC_SECY_ATTR_INC_SCI => Self::IncSci(
-                parse_u8(payload)
+                parse_bool(payload)
                     .context("invalid MACSEC_SECY_ATTR_INC_SCI")?,
             ),
             MACSEC_SECY_ATTR_ES => Self::Es(
-                parse_u8(payload).context("invalid MACSEC_SECY_ATTR_ES")?,
+                parse_bool(payload).context("invalid MACSEC_SECY_ATTR_ES")?,
             ),
             MACSEC_SECY_ATTR_SCB => Self::Scb(
-                parse_u8(payload).context("invalid MACSEC_SECY_ATTR_SCB")?,
+                parse_bool(payload).context("invalid MACSEC_SECY_ATTR_SCB")?,
             ),
             MACSEC_SECY_ATTR_PAD => Self::Pad,
             kind => Self::Other(
@@ -456,7 +467,7 @@ const MACSEC_RXSC_ATTR_PAD: u16 = 5;
 #[non_exhaustive]
 pub enum MacsecRxScAttribute {
     Sci(u64),
-    Active(u8),
+    Active(bool),
     SaList(Vec<MacsecSaEntry>),
     Stats(Vec<MacsecRxScStatsAttribute>),
     Pad,
@@ -478,7 +489,7 @@ impl Nla for MacsecRxScAttribute {
     fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
         match self {
             Self::Sci(value) => append_u64_be(out, *value),
-            Self::Active(value) => out.push(*value),
+            Self::Active(value) => out.push(u8::from(*value)),
             Self::SaList(list) => list.as_slice().emit(out)?,
             Self::Stats(attrs) => attrs.as_slice().emit(out)?,
             Self::Pad => (),
@@ -497,7 +508,8 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecRxScAttribute {
                     .context("invalid MACSEC_RXSC_ATTR_SCI")?,
             ),
             MACSEC_RXSC_ATTR_ACTIVE => Self::Active(
-                parse_u8(payload).context("invalid MACSEC_RXSC_ATTR_ACTIVE")?,
+                parse_bool(payload)
+                    .context("invalid MACSEC_RXSC_ATTR_ACTIVE")?,
             ),
             MACSEC_RXSC_ATTR_SA_LIST => {
                 Self::SaList(parse_nested_sa_entries(payload)?)
@@ -526,7 +538,7 @@ const MACSEC_SA_ATTR_SALT: u16 = 9;
 #[non_exhaustive]
 pub enum MacsecSaAttribute {
     An(u8),
-    Active(u8),
+    Active(bool),
     Pn32(u32),
     Pn64(u64),
     Key(Vec<u8>),
@@ -556,7 +568,8 @@ impl Nla for MacsecSaAttribute {
 
     fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
         match self {
-            Self::An(value) | Self::Active(value) => out.push(*value),
+            Self::An(value) => out.push(*value),
+            Self::Active(value) => out.push(u8::from(*value)),
             Self::Pn32(value) => append_u32(out, *value),
             Self::Pn64(value) => append_u64(out, *value),
             Self::Key(value) | Self::KeyId(value) | Self::Salt(value) => {
@@ -579,7 +592,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecSaAttribute {
                 parse_u8(payload).context("invalid MACSEC_SA_ATTR_AN")?,
             ),
             MACSEC_SA_ATTR_ACTIVE => Self::Active(
-                parse_u8(payload).context("invalid MACSEC_SA_ATTR_ACTIVE")?,
+                parse_bool(payload).context("invalid MACSEC_SA_ATTR_ACTIVE")?,
             ),
             MACSEC_SA_ATTR_PN => {
                 if payload.len() == 8 {
