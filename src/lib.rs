@@ -21,6 +21,8 @@
 
 mod attribute;
 mod message;
+// Test data use hard-coded little-endian byte order, not big-endian.
+#[cfg(not(target_endian = "big"))]
 #[cfg(test)]
 mod test;
 
