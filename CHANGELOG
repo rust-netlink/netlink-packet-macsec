@@ -1,0 +1,26 @@
+# Changelog
+## [1.0.0-rc1] - 2026-12-09
+### Breaking changes
+ - API break: adapt to the `netlink-packet-core` 1.0 emission API.
+   (1790c51)
+ - API break: normalize compound names in the public MACsec API, including
+   `IfIndex`, `RxSc`, `TxSc`, and `TxSa`. (b0f699e)
+ - API break: model MACsec flags as booleans and rename `Replay` to
+   `ReplayProtect`. (6c2d8c1)
+ - API break: remove the deprecated MACsec default cipher ID from the public
+   API. (af3a6a0)
+ - API break: use the kernel widths for MACsec statistics. (d413494)
+ - API break: mark growable MACsec messages and nested-list entries as
+   non-exhaustive. (ed78bdd)
+ - API break: use fixed-size `MacsecKeyId` and `MacsecSalt` types. (07aa403)
+
+### New features
+ - N/A
+
+### Bug fixes
+ - Use netlink-packet-core 1.0.0-rc2. (bd968f5)
+ - Use netlink-packet-generic 1.0.0-rc2. (428f92e)
+ - Redact MACsec keys and salts from `Debug` output. (ddbad2a)
+ - Gate little-endian MACsec packet tests. (de6ccaf)
+ - Cover unknown MACsec commands and attributes. (fb67ef4)
+ - Enable GitHub Actions CI. (6365e8f)
