@@ -9,7 +9,8 @@ use pretty_assertions::assert_eq;
 use crate::{
     MacSecCipherId, MacSecOffload, MacSecValidate, MacsecAttribute, MacsecCmd,
     MacsecMessage, MacsecOffloadAttribute, MacsecRxScAttribute,
-    MacsecSaAttribute, MacsecSecyAttribute,
+    MacsecRxScStatsAttribute, MacsecSaAttribute, MacsecSaStatsAttribute,
+    MacsecSecyAttribute,
 };
 
 /// Parse `raw` (generic netlink header followed by attributes) and check
@@ -236,6 +237,31 @@ fn test_boolean_rejects_non_boolean() {
     let raw = [5, 0, 2, 0, 2];
     let nla = NlaBuffer::new(&raw).unwrap();
     let error = MacsecSaAttribute::parse(&nla).unwrap_err();
+    assert_eq!(error.kind(), DecodeErrorKind::InvalidValue);
+}
+
+#[test]
+fn test_stats_widths_are_exact() {
+    let sa_raw = [8, 0, 1, 0, 0x34, 0x12, 0x00, 0x00];
+    let sa_nla = NlaBuffer::new(&sa_raw).unwrap();
+    let sa = MacsecSaStatsAttribute::parse(&sa_nla).unwrap();
+    assert_eq!(sa, MacsecSaStatsAttribute::InPktsOk(0x1234));
+    let mut emitted = Vec::new();
+    sa.emit(&mut emitted).unwrap();
+    assert_eq!(emitted, sa_raw);
+
+    let rx_sc_raw =
+        [12, 0, 1, 0, 0x34, 0x12, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+    let rx_sc_nla = NlaBuffer::new(&rx_sc_raw).unwrap();
+    let rx_sc = MacsecRxScStatsAttribute::parse(&rx_sc_nla).unwrap();
+    assert_eq!(rx_sc, MacsecRxScStatsAttribute::InOctetsValidated(0x1234));
+    let mut emitted = Vec::new();
+    rx_sc.emit(&mut emitted).unwrap();
+    assert_eq!(emitted, rx_sc_raw);
+
+    let wrong_width = [12, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let wrong_nla = NlaBuffer::new(&wrong_width).unwrap();
+    let error = MacsecSaStatsAttribute::parse(&wrong_nla).unwrap_err();
     assert_eq!(error.kind(), DecodeErrorKind::InvalidValue);
 }
 

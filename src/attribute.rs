@@ -2,9 +2,9 @@
 
 use netlink_packet_core::{
     DecodeError, DecodeErrorKind, DefaultNla, Emitable, EncodeError,
-    EncodeErrorKind, ErrorContext, Nla, NlaBuffer, NlasIterator, Parseable,
-    append_bytes, append_u32, append_u32_be, append_u64, append_u64_be,
-    parse_u8, parse_u16, parse_u32, parse_u32_be, parse_u64, parse_u64_be,
+    ErrorContext, Nla, NlaBuffer, NlasIterator, Parseable, append_bytes,
+    append_u32, append_u32_be, append_u64, append_u64_be, parse_u8, parse_u32,
+    parse_u32_be, parse_u64, parse_u64_be,
 };
 
 pub(crate) fn parse_attributes<T>(buf: &[u8]) -> Result<Vec<T>, DecodeError>
@@ -672,7 +672,9 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecOffloadAttribute {
 macro_rules! stats_attribute {
     (
         $name:ident,
-        $width:literal,
+        $type:ty,
+        $parse:ident,
+        $append:ident,
         $(
             $variant:ident => $kind:ident,
         )+
@@ -680,7 +682,7 @@ macro_rules! stats_attribute {
         #[derive(Clone, Debug, PartialEq, Eq)]
         #[non_exhaustive]
         pub enum $name {
-            $($variant(u64),)+
+            $($variant($type),)+
             Other(DefaultNla),
         }
 
@@ -697,19 +699,7 @@ macro_rules! stats_attribute {
                 out: &mut Vec<u8>,
             ) -> Result<(), EncodeError> {
                 match self {
-                    $(Self::$variant(value) => {
-                        if $width == 4 {
-                            let value = u32::try_from(*value).map_err(|_| {
-                                EncodeError::new(
-                                    EncodeErrorKind::InvalidValue,
-                                    "statistics value exceeds u32",
-                                )
-                            })?;
-                            append_u32(out, value);
-                        } else {
-                            append_u64(out, *value);
-                        }
-                    })+
+                    $(Self::$variant(value) => $append(out, *value),)+
                     Self::Other(nla) => return nla.emit_value(out),
                 }
                 Ok(())
@@ -721,7 +711,7 @@ macro_rules! stats_attribute {
                 let payload = buf.value();
                 Ok(match buf.kind() {
                     $($kind => Self::$variant(
-                        parse_stat_value(payload).context(concat!(
+                        $parse(payload).context(concat!(
                             "invalid ",
                             stringify!($name),
                             " value",
@@ -734,16 +724,6 @@ macro_rules! stats_attribute {
             }
         }
     };
-}
-
-fn parse_stat_value(payload: &[u8]) -> Result<u64, DecodeError> {
-    match payload.len() {
-        1 => Ok(u64::from(parse_u8(payload)?)),
-        2 => Ok(u64::from(parse_u16(payload)?)),
-        4 => Ok(u64::from(parse_u32(payload)?)),
-        8 => parse_u64(payload),
-        len => Err(DecodeError::invalid_number(8, len)),
-    }
 }
 
 const MACSEC_RXSC_STATS_ATTR_IN_OCTETS_VALIDATED: u16 = 1;
@@ -759,7 +739,9 @@ const MACSEC_RXSC_STATS_ATTR_IN_PKTS_UNUSED_SA: u16 = 10;
 
 stats_attribute!(
     MacsecRxScStatsAttribute,
-    8,
+    u64,
+    parse_u64,
+    append_u64,
     InOctetsValidated => MACSEC_RXSC_STATS_ATTR_IN_OCTETS_VALIDATED,
     InOctetsDecrypted => MACSEC_RXSC_STATS_ATTR_IN_OCTETS_DECRYPTED,
     InPktsUnchecked => MACSEC_RXSC_STATS_ATTR_IN_PKTS_UNCHECKED,
@@ -782,7 +764,9 @@ const MACSEC_SA_STATS_ATTR_OUT_PKTS_ENCRYPTED: u16 = 7;
 
 stats_attribute!(
     MacsecSaStatsAttribute,
-    4,
+    u32,
+    parse_u32,
+    append_u32,
     InPktsOk => MACSEC_SA_STATS_ATTR_IN_PKTS_OK,
     InPktsInvalid => MACSEC_SA_STATS_ATTR_IN_PKTS_INVALID,
     InPktsNotValid => MACSEC_SA_STATS_ATTR_IN_PKTS_NOT_VALID,
@@ -799,7 +783,9 @@ const MACSEC_TXSC_STATS_ATTR_OUT_OCTETS_ENCRYPTED: u16 = 4;
 
 stats_attribute!(
     MacsecTxScStatsAttribute,
-    8,
+    u64,
+    parse_u64,
+    append_u64,
     OutPktsProtected => MACSEC_TXSC_STATS_ATTR_OUT_PKTS_PROTECTED,
     OutPktsEncrypted => MACSEC_TXSC_STATS_ATTR_OUT_PKTS_ENCRYPTED,
     OutOctetsProtected => MACSEC_TXSC_STATS_ATTR_OUT_OCTETS_PROTECTED,
@@ -817,7 +803,9 @@ const MACSEC_SECY_STATS_ATTR_IN_PKTS_OVERRUN: u16 = 8;
 
 stats_attribute!(
     MacsecSecyStatsAttribute,
-    8,
+    u64,
+    parse_u64,
+    append_u64,
     OutPktsUntagged => MACSEC_SECY_STATS_ATTR_OUT_PKTS_UNTAGGED,
     InPktsUntagged => MACSEC_SECY_STATS_ATTR_IN_PKTS_UNTAGGED,
     OutPktsTooLong => MACSEC_SECY_STATS_ATTR_OUT_PKTS_TOO_LONG,
