@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 
 use netlink_packet_core::{
-    DecodeErrorKind, Emitable, Nla, NlaBuffer, Parseable, ParseableParametrized,
+    DecodeErrorKind, DefaultNla, Emitable, Nla, NlaBuffer, Parseable,
+    ParseableParametrized,
 };
 use netlink_packet_generic::{GenlFamily, GenlHeader};
 use pretty_assertions::assert_eq;
@@ -317,6 +318,27 @@ fn test_key_material_is_redacted() {
     assert!(!debug.contains("130"));
     assert!(debug.contains("Key([REDACTED])"));
     assert!(debug.contains("MacsecSalt([REDACTED])"));
+}
+
+#[test]
+fn test_unknown_command_round_trip() {
+    let raw = [42, 1, 0, 0];
+    assert_parse_and_emit(&raw, &MacsecMessage::new(MacsecCmd::Other(42)));
+}
+
+#[test]
+fn test_unknown_attribute_round_trip() {
+    let raw = [7, 0, 99, 0, 1, 2, 3, 0];
+    let nla = NlaBuffer::new(&raw).unwrap();
+    let parsed = MacsecAttribute::parse(&nla).unwrap();
+    assert_eq!(
+        parsed,
+        MacsecAttribute::Other(DefaultNla::new(99, vec![1, 2, 3]))
+    );
+
+    let mut emitted = Vec::new();
+    parsed.emit(&mut emitted).unwrap();
+    assert_eq!(emitted, raw);
 }
 
 #[test]
