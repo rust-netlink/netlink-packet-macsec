@@ -8,10 +8,10 @@ use netlink_packet_generic::{GenlFamily, GenlHeader, GenlMessage};
 use pretty_assertions::assert_eq;
 
 use crate::{
-    MacSecCipherId, MacSecOffload, MacSecValidate, MacsecAttribute, MacsecCmd,
-    MacsecKey, MacsecKeyId, MacsecMessage, MacsecOffloadAttribute,
-    MacsecRxScAttribute, MacsecRxScStatsAttribute, MacsecSaAttribute,
-    MacsecSaStatsAttribute, MacsecSalt, MacsecSecyAttribute,
+    MacsecAttribute, MacsecCipherId, MacsecCmd, MacsecKey, MacsecKeyId,
+    MacsecMessage, MacsecOffload, MacsecOffloadAttribute, MacsecRxScAttribute,
+    MacsecRxScStatsAttribute, MacsecSaAttribute, MacsecSaStatsAttribute,
+    MacsecSalt, MacsecSecyAttribute, MacsecValidate,
 };
 
 /// Parse `raw` (generic netlink header followed by attributes) and check
@@ -393,7 +393,7 @@ fn test_emit_offload() {
         vec![
             MacsecAttribute::IfIndex(3),
             MacsecAttribute::Offload(vec![MacsecOffloadAttribute::Type(
-                MacSecOffload::Mac,
+                MacsecOffload::Mac,
             )]),
         ],
     );
@@ -415,29 +415,29 @@ fn test_emit_offload() {
 #[test]
 fn test_attribute_conversions() {
     assert_eq!(
-        MacSecCipherId::from(0x0080020001000001),
-        MacSecCipherId::Other(0x0080020001000001)
+        MacsecCipherId::from(0x0080020001000001),
+        MacsecCipherId::Other(0x0080020001000001)
     );
     assert_eq!(
-        u64::from(MacSecCipherId::Other(0x0080020001000001)),
+        u64::from(MacsecCipherId::Other(0x0080020001000001)),
         0x0080020001000001
     );
     assert_eq!(
-        MacSecCipherId::from(0x0080C20001000004),
-        MacSecCipherId::GcmAesXpn256
+        MacsecCipherId::from(0x0080C20001000004),
+        MacsecCipherId::GcmAesXpn256
     );
-    assert_eq!(u64::from(MacSecCipherId::GcmAes256), 0x0080C20001000002);
-    assert_eq!(MacSecValidate::from(2), MacSecValidate::Strict);
-    assert_eq!(u8::from(MacSecValidate::Check), 1);
-    assert_eq!(MacSecOffload::from(1), MacSecOffload::Phy);
-    assert_eq!(u8::from(MacSecOffload::Off), 0);
+    assert_eq!(u64::from(MacsecCipherId::GcmAes256), 0x0080C20001000002);
+    assert_eq!(MacsecValidate::from(2), MacsecValidate::Strict);
+    assert_eq!(u8::from(MacsecValidate::Check), 1);
+    assert_eq!(MacsecOffload::from(1), MacsecOffload::Phy);
+    assert_eq!(u8::from(MacsecOffload::Off), 0);
 }
 
 #[test]
 fn test_removed_default_cipher_round_trip() {
     let raw = [12, 0, 4, 0, 0x01, 0x00, 0x00, 0x01, 0x00, 0x02, 0x80, 0x00];
     let nla = NlaBuffer::new(&raw).unwrap();
-    let expected = MacsecSecyAttribute::CipherSuite(MacSecCipherId::Other(
+    let expected = MacsecSecyAttribute::CipherSuite(MacsecCipherId::Other(
         0x0080020001000001,
     ));
     let parsed = MacsecSecyAttribute::parse(&nla).unwrap();
