@@ -9,9 +9,9 @@ use pretty_assertions::assert_eq;
 
 use crate::{
     MacSecCipherId, MacSecOffload, MacSecValidate, MacsecAttribute, MacsecCmd,
-    MacsecKeyId, MacsecMessage, MacsecOffloadAttribute, MacsecRxScAttribute,
-    MacsecRxScStatsAttribute, MacsecSaAttribute, MacsecSaStatsAttribute,
-    MacsecSalt, MacsecSecyAttribute,
+    MacsecKey, MacsecKeyId, MacsecMessage, MacsecOffloadAttribute,
+    MacsecRxScAttribute, MacsecRxScStatsAttribute, MacsecSaAttribute,
+    MacsecSaStatsAttribute, MacsecSalt, MacsecSecyAttribute,
 };
 
 /// Parse `raw` (generic netlink header followed by attributes) and check
@@ -270,34 +270,44 @@ fn test_parse_kernel_dump_request() {
     assert_parse_and_emit(&raw, &MacsecMessage::new(MacsecCmd::GetTxSc));
 }
 
+// nlmon capture of the request iproute2 7.3.0 sends for
+// `ip macsec add macsec0 tx sa 0 pn 1 on key <KEYID> <KEY>`,
+// where macsec0 has ifindex 7.
 #[test]
-fn test_emit_add_txsa() {
-    let message = MacsecMessage::from_parts(
-        MacsecCmd::AddTxSa,
-        vec![
-            MacsecAttribute::IfIndex(3),
-            MacsecAttribute::SaConfig(vec![
-                MacsecSaAttribute::An(0),
-                MacsecSaAttribute::Pn32(1),
-                MacsecSaAttribute::KeyId(MacsecKeyId::new([1; 16])),
-                MacsecSaAttribute::Key(vec![0x10; 16]),
-                MacsecSaAttribute::Active(true),
-            ]),
-        ],
+fn test_iproute2_add_txsa_request() {
+    let raw: Vec<u8> = vec![
+        0x60, 0x00, 0x00, 0x00, 0x43, 0x00, 0x05, 0x00, 0x4a, 0x93, 0x23, 0x6b,
+        0x00, 0x00, 0x00, 0x00, 0x04, 0x01, 0x00, 0x00, 0x08, 0x00, 0x01, 0x00,
+        0x07, 0x00, 0x00, 0x00, 0x44, 0x00, 0x03, 0x00, 0x05, 0x00, 0x01, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x08, 0x00, 0x03, 0x00, 0x01, 0x00, 0x00, 0x00,
+        0x14, 0x00, 0x05, 0x00, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
+        0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x14, 0x00, 0x04, 0x00,
+        0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb,
+        0xcc, 0xdd, 0xee, 0xff, 0x05, 0x00, 0x02, 0x00, 0x01, 0x00, 0x00, 0x00,
+    ];
+
+    assert_iproute2_request(
+        &raw,
+        MacsecMessage::from_parts(
+            MacsecCmd::AddTxSa,
+            vec![
+                MacsecAttribute::IfIndex(7),
+                MacsecAttribute::SaConfig(vec![
+                    MacsecSaAttribute::An(0),
+                    MacsecSaAttribute::Pn32(1),
+                    MacsecSaAttribute::KeyId(MacsecKeyId::new([
+                        0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01,
+                        0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
+                    ])),
+                    MacsecSaAttribute::Key(MacsecKey::new(vec![
+                        0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
+                        0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
+                    ])),
+                    MacsecSaAttribute::Active(true),
+                ]),
+            ],
+        ),
     );
-
-    let mut buffer = Vec::new();
-    GenlHeader {
-        cmd: message.command(),
-        version: MacsecMessage::outbound_version(),
-    }
-    .emit(&mut buffer)
-    .unwrap();
-    message.emit(&mut buffer).unwrap();
-
-    let header = GenlHeader::parse(&buffer).unwrap();
-    let parsed = MacsecMessage::parse_with_param(&buffer[4..], header).unwrap();
-    assert_eq!(parsed, message);
 }
 
 // nlmon capture of the request iproute2 7.3.0 sends for
@@ -472,14 +482,14 @@ fn test_key_material_is_redacted() {
     let message = MacsecMessage::from_parts(
         MacsecCmd::AddTxSa,
         vec![MacsecAttribute::SaConfig(vec![
-            MacsecSaAttribute::Key(vec![0x81; 16]),
+            MacsecSaAttribute::Key(MacsecKey::new(vec![0x81; 16])),
             MacsecSaAttribute::Salt(MacsecSalt::new([0x82; 12])),
         ])],
     );
     let debug = format!("{message:?}");
     assert!(!debug.contains("129"));
     assert!(!debug.contains("130"));
-    assert!(debug.contains("Key([REDACTED])"));
+    assert!(debug.contains("Key(MacsecKey([REDACTED]))"));
     assert!(debug.contains("MacsecSalt([REDACTED])"));
 }
 

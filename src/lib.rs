@@ -27,7 +27,7 @@ mod message;
 mod test;
 
 pub use attribute::{
-    MacSecCipherId, MacSecOffload, MacSecValidate, MacsecAttribute,
+    MacSecCipherId, MacSecOffload, MacSecValidate, MacsecAttribute, MacsecKey,
     MacsecKeyId, MacsecOffloadAttribute, MacsecRxScAttribute, MacsecRxScEntry,
     MacsecRxScStatsAttribute, MacsecSaAttribute, MacsecSaEntry,
     MacsecSaStatsAttribute, MacsecSalt, MacsecSecyAttribute,

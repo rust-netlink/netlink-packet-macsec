@@ -631,38 +631,52 @@ impl fmt::Debug for MacsecSalt {
     }
 }
 
+/// The secret key of a MACsec secure association.
+///
+/// The kernel requires it to be as long as the key of the cipher suite of
+/// the SecY: 16 bytes for GCM-AES-128 and GCM-AES-XPN-128, 32 bytes for
+/// GCM-AES-256 and GCM-AES-XPN-256. The `Debug` output does not include the
+/// key.
 #[derive(Clone, PartialEq, Eq)]
+pub struct MacsecKey(Vec<u8>);
+
+impl MacsecKey {
+    /// Create a key from its wire representation.
+    pub fn new(bytes: Vec<u8>) -> Self {
+        Self(bytes)
+    }
+
+    /// Return the key bytes.
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl From<Vec<u8>> for MacsecKey {
+    fn from(bytes: Vec<u8>) -> Self {
+        Self::new(bytes)
+    }
+}
+
+impl fmt::Debug for MacsecKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("MacsecKey([REDACTED])")
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MacsecSaAttribute {
     An(u8),
     Active(bool),
     Pn32(u32),
     Pn64(u64),
-    Key(Vec<u8>),
+    Key(MacsecKey),
     KeyId(MacsecKeyId),
     Stats(Vec<MacsecSaStatsAttribute>),
     Ssci(u32),
     Salt(MacsecSalt),
     Other(DefaultNla),
-}
-
-impl fmt::Debug for MacsecSaAttribute {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::An(value) => f.debug_tuple("An").field(value).finish(),
-            Self::Active(value) => {
-                f.debug_tuple("Active").field(value).finish()
-            }
-            Self::Pn32(value) => f.debug_tuple("Pn32").field(value).finish(),
-            Self::Pn64(value) => f.debug_tuple("Pn64").field(value).finish(),
-            Self::Key(_) => f.write_str("Key([REDACTED])"),
-            Self::KeyId(value) => f.debug_tuple("KeyId").field(value).finish(),
-            Self::Stats(value) => f.debug_tuple("Stats").field(value).finish(),
-            Self::Ssci(value) => f.debug_tuple("Ssci").field(value).finish(),
-            Self::Salt(value) => f.debug_tuple("Salt").field(value).finish(),
-            Self::Other(value) => f.debug_tuple("Other").field(value).finish(),
-        }
-    }
 }
 
 impl Nla for MacsecSaAttribute {
@@ -686,7 +700,7 @@ impl Nla for MacsecSaAttribute {
             Self::Active(value) => out.push(u8::from(*value)),
             Self::Pn32(value) => append_u32(out, *value),
             Self::Pn64(value) => append_u64(out, *value),
-            Self::Key(value) => append_bytes(out, value),
+            Self::Key(value) => append_bytes(out, value.as_bytes()),
             Self::KeyId(value) => append_bytes(out, value.as_bytes()),
             Self::Stats(attrs) => attrs.as_slice().emit_nested(out)?,
             Self::Ssci(value) => append_u32_be(out, *value),
@@ -720,7 +734,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecSaAttribute {
                     )
                 }
             }
-            MACSEC_SA_ATTR_KEY => Self::Key(payload.to_vec()),
+            MACSEC_SA_ATTR_KEY => Self::Key(MacsecKey::new(payload.to_vec())),
             MACSEC_SA_ATTR_KEYID => Self::KeyId(
                 MacsecKeyId::try_from(payload)
                     .context("invalid MACSEC_SA_ATTR_KEYID")?,
