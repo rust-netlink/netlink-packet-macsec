@@ -590,7 +590,7 @@ impl TryFrom<&[u8]> for MacsecKeyId {
 }
 
 /// The 96-bit salt used by an XPN MACsec secure association.
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct MacsecSalt([u8; MACSEC_SALT_LEN]);
 
 impl MacsecSalt {
