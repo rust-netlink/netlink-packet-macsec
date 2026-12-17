@@ -177,8 +177,10 @@ pub enum MacsecAttribute {
     RxScConfig(Vec<MacsecRxScAttribute>),
     SaConfig(Vec<MacsecSaAttribute>),
     Secy(Vec<MacsecSecyAttribute>),
-    TxSaList(Vec<MacsecSaEntry>),
-    RxScList(Vec<MacsecRxScEntry>),
+    /// The TX SAs of the TX SC, one attribute list per SA.
+    TxSaList(Vec<Vec<MacsecSaAttribute>>),
+    /// The RX SCs, one attribute list per RX SC.
+    RxScList(Vec<Vec<MacsecRxScAttribute>>),
     TxScStats(Vec<MacsecTxScStatsAttribute>),
     SecyStats(Vec<MacsecSecyStatsAttribute>),
     Offload(Vec<MacsecOffloadAttribute>),
@@ -207,8 +209,8 @@ impl Nla for MacsecAttribute {
             Self::RxScConfig(attrs) => attrs.as_slice().emit_nested(out)?,
             Self::SaConfig(attrs) => attrs.as_slice().emit_nested(out)?,
             Self::Secy(attrs) => attrs.as_slice().emit_nested(out)?,
-            Self::TxSaList(list) => list.as_slice().emit_nested(out)?,
-            Self::RxScList(list) => list.as_slice().emit_nested(out)?,
+            Self::TxSaList(list) => MacsecNlaList(list).emit_nested(out)?,
+            Self::RxScList(list) => MacsecNlaList(list).emit_nested(out)?,
             Self::TxScStats(attrs) => attrs.as_slice().emit_nested(out)?,
             Self::SecyStats(attrs) => attrs.as_slice().emit_nested(out)?,
             Self::Offload(attrs) => attrs.as_slice().emit_nested(out)?,
@@ -230,12 +232,8 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecAttribute {
             }
             MACSEC_ATTR_SA_CONFIG => Self::SaConfig(parse_attributes(payload)?),
             MACSEC_ATTR_SECY => Self::Secy(parse_attributes(payload)?),
-            MACSEC_ATTR_TXSA_LIST => {
-                Self::TxSaList(parse_nested_sa_entries(payload)?)
-            }
-            MACSEC_ATTR_RXSC_LIST => {
-                Self::RxScList(parse_nested_rx_sc_entries(payload)?)
-            }
+            MACSEC_ATTR_TXSA_LIST => Self::TxSaList(parse_nla_list(payload)?),
+            MACSEC_ATTR_RXSC_LIST => Self::RxScList(parse_nla_list(payload)?),
             MACSEC_ATTR_TXSC_STATS => {
                 Self::TxScStats(parse_attributes(payload)?)
             }
@@ -255,79 +253,51 @@ impl AttributeSet for MacsecAttribute {
     const PAD: Option<u16> = None;
 }
 
-// The elements of `MACSEC_ATTR_TXSA_LIST` and `MACSEC_ATTR_RXSC_LIST` are
-// plain nested attributes without a kind of their own: every element is a
-// netlink attribute whose payload is another attribute list.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct MacsecSaEntry {
-    /// The kernel uses the index in the list plus one as attribute kind.
-    pub kind: u16,
-    pub attributes: Vec<MacsecSaAttribute>,
+// The elements of `MACSEC_ATTR_TXSA_LIST`, `MACSEC_ATTR_RXSC_LIST` and
+// `MACSEC_RXSC_ATTR_SA_LIST` are nested attribute lists using their position
+// in the list, starting from 1, as attribute kind. The public API exposes
+// these lists as vectors of attribute lists, and we use this struct for
+// serialization.
+struct MacsecNlaList<'a, T>(&'a [Vec<T>]);
+
+struct MacsecNlaListEntry<'a, T> {
+    index: u16,
+    attributes: &'a [T],
 }
 
-impl MacsecSaEntry {
-    pub fn new(kind: u16, attributes: Vec<MacsecSaAttribute>) -> Self {
-        Self { kind, attributes }
-    }
-}
-
-impl Nla for MacsecSaEntry {
+impl<T: Nla> Nla for MacsecNlaListEntry<'_, T> {
     fn kind(&self) -> u16 {
-        self.kind
+        self.index
     }
 
     fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
-        self.attributes.as_slice().emit_nested(out)
+        self.attributes.emit_nested(out)
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct MacsecRxScEntry {
-    /// The kernel uses the index in the list plus one as attribute kind.
-    pub kind: u16,
-    pub attributes: Vec<MacsecRxScAttribute>,
-}
-
-impl MacsecRxScEntry {
-    pub fn new(kind: u16, attributes: Vec<MacsecRxScAttribute>) -> Self {
-        Self { kind, attributes }
-    }
-}
-
-impl Nla for MacsecRxScEntry {
-    fn kind(&self) -> u16 {
-        self.kind
-    }
-
+impl<T: Nla> Emitable for MacsecNlaList<'_, T> {
     fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
-        self.attributes.as_slice().emit_nested(out)
+        for (i, attributes) in self.0.iter().enumerate() {
+            let index = u16::try_from(i + 1).map_err(|_| {
+                EncodeError::too_large("too many MACsec nested list entries")
+            })?;
+            MacsecNlaListEntry {
+                index,
+                attributes: attributes.as_slice(),
+            }
+            .emit_nested(out)?;
+        }
+        Ok(())
     }
 }
 
-fn parse_nested_sa_entries(
-    payload: &[u8],
-) -> Result<Vec<MacsecSaEntry>, DecodeError> {
+fn parse_nla_list<T>(payload: &[u8]) -> Result<Vec<Vec<T>>, DecodeError>
+where
+    T: AttributeSet,
+{
     let mut list = Vec::new();
     for nla in NlasIterator::new(payload)? {
-        list.push(MacsecSaEntry {
-            kind: nla.kind(),
-            attributes: parse_attributes(nla.value())?,
-        });
-    }
-    Ok(list)
-}
-
-fn parse_nested_rx_sc_entries(
-    payload: &[u8],
-) -> Result<Vec<MacsecRxScEntry>, DecodeError> {
-    let mut list = Vec::new();
-    for nla in NlasIterator::new(payload)? {
-        list.push(MacsecRxScEntry {
-            kind: nla.kind(),
-            attributes: parse_attributes(nla.value())?,
-        });
+        list.push(parse_attributes(nla.value())?);
     }
     Ok(list)
 }
@@ -484,7 +454,8 @@ const MACSEC_RXSC_ATTR_PAD: u16 = 5;
 pub enum MacsecRxScAttribute {
     Sci(u64),
     Active(bool),
-    SaList(Vec<MacsecSaEntry>),
+    /// The RX SAs of the RX SC, one attribute list per SA.
+    SaList(Vec<Vec<MacsecSaAttribute>>),
     Stats(Vec<MacsecRxScStatsAttribute>),
     Other(DefaultNla),
 }
@@ -504,7 +475,7 @@ impl Nla for MacsecRxScAttribute {
         match self {
             Self::Sci(value) => append_u64_be(out, *value),
             Self::Active(value) => out.push(u8::from(*value)),
-            Self::SaList(list) => list.as_slice().emit_nested(out)?,
+            Self::SaList(list) => MacsecNlaList(list).emit_nested(out)?,
             Self::Stats(attrs) => attrs.as_slice().emit_nested(out)?,
             Self::Other(nla) => return nla.emit_value(out),
         }
@@ -524,9 +495,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecRxScAttribute {
                 parse_bool(payload)
                     .context("invalid MACSEC_RXSC_ATTR_ACTIVE")?,
             ),
-            MACSEC_RXSC_ATTR_SA_LIST => {
-                Self::SaList(parse_nested_sa_entries(payload)?)
-            }
+            MACSEC_RXSC_ATTR_SA_LIST => Self::SaList(parse_nla_list(payload)?),
             MACSEC_RXSC_ATTR_STATS => Self::Stats(parse_attributes(payload)?),
             kind => Self::Other(
                 DefaultNla::parse(buf)
