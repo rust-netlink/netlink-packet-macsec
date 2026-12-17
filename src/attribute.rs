@@ -3,10 +3,10 @@
 use std::fmt;
 
 use netlink_packet_core::{
-    DecodeError, DecodeErrorKind, DefaultNla, Emitable, EncodeError,
-    ErrorContext, Nla, NlaBuffer, NlasIterator, Parseable, append_bytes,
-    append_u32, append_u32_be, append_u64, append_u64_be, parse_u8, parse_u32,
-    parse_u32_be, parse_u64, parse_u64_be,
+    DecodeError, DecodeErrorKind, DefaultNla, EmitWriter, Emitable,
+    EncodeError, ErrorContext, Nla, NlaBuffer, NlasIterator, Parseable,
+    append_bytes, append_u32, append_u32_be, append_u64, append_u64_be,
+    parse_u8, parse_u32, parse_u32_be, parse_u64, parse_u64_be,
 };
 
 pub(crate) fn parse_attributes<T>(buf: &[u8]) -> Result<Vec<T>, DecodeError>
@@ -190,17 +190,17 @@ impl Nla for MacsecAttribute {
         }
     }
 
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         match self {
             Self::IfIndex(value) => append_u32(out, *value),
-            Self::RxScConfig(attrs) => attrs.as_slice().emit(out)?,
-            Self::SaConfig(attrs) => attrs.as_slice().emit(out)?,
-            Self::Secy(attrs) => attrs.as_slice().emit(out)?,
-            Self::TxSaList(list) => list.as_slice().emit(out)?,
-            Self::RxScList(list) => list.as_slice().emit(out)?,
-            Self::TxScStats(attrs) => attrs.as_slice().emit(out)?,
-            Self::SecyStats(attrs) => attrs.as_slice().emit(out)?,
-            Self::Offload(attrs) => attrs.as_slice().emit(out)?,
+            Self::RxScConfig(attrs) => attrs.as_slice().emit_nested(out)?,
+            Self::SaConfig(attrs) => attrs.as_slice().emit_nested(out)?,
+            Self::Secy(attrs) => attrs.as_slice().emit_nested(out)?,
+            Self::TxSaList(list) => list.as_slice().emit_nested(out)?,
+            Self::RxScList(list) => list.as_slice().emit_nested(out)?,
+            Self::TxScStats(attrs) => attrs.as_slice().emit_nested(out)?,
+            Self::SecyStats(attrs) => attrs.as_slice().emit_nested(out)?,
+            Self::Offload(attrs) => attrs.as_slice().emit_nested(out)?,
             Self::Other(nla) => return nla.emit_value(out),
         }
         Ok(())
@@ -262,8 +262,8 @@ impl Nla for MacsecSaEntry {
         self.kind
     }
 
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
-        self.attributes.as_slice().emit(out)
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
+        self.attributes.as_slice().emit_nested(out)
     }
 }
 
@@ -286,8 +286,8 @@ impl Nla for MacsecRxScEntry {
         self.kind
     }
 
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
-        self.attributes.as_slice().emit(out)
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
+        self.attributes.as_slice().emit_nested(out)
     }
 }
 
@@ -373,7 +373,7 @@ impl Nla for MacsecSecyAttribute {
         }
     }
 
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         match self {
             Self::Sci(value) => append_u64_be(out, *value),
             Self::EncodingSa(value) | Self::IcvLen(value) => out.push(*value),
@@ -487,12 +487,12 @@ impl Nla for MacsecRxScAttribute {
         }
     }
 
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         match self {
             Self::Sci(value) => append_u64_be(out, *value),
             Self::Active(value) => out.push(u8::from(*value)),
-            Self::SaList(list) => list.as_slice().emit(out)?,
-            Self::Stats(attrs) => attrs.as_slice().emit(out)?,
+            Self::SaList(list) => list.as_slice().emit_nested(out)?,
+            Self::Stats(attrs) => attrs.as_slice().emit_nested(out)?,
             Self::Pad => (),
             Self::Other(nla) => return nla.emit_value(out),
         }
@@ -668,7 +668,7 @@ impl Nla for MacsecSaAttribute {
         }
     }
 
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         match self {
             Self::An(value) => out.push(*value),
             Self::Active(value) => out.push(u8::from(*value)),
@@ -676,7 +676,7 @@ impl Nla for MacsecSaAttribute {
             Self::Pn64(value) => append_u64(out, *value),
             Self::Key(value) => append_bytes(out, value),
             Self::KeyId(value) => append_bytes(out, value.as_bytes()),
-            Self::Stats(attrs) => attrs.as_slice().emit(out)?,
+            Self::Stats(attrs) => attrs.as_slice().emit_nested(out)?,
             Self::Pad => (),
             Self::Ssci(value) => append_u32_be(out, *value),
             Self::Salt(value) => append_bytes(out, value.as_bytes()),
@@ -751,7 +751,7 @@ impl Nla for MacsecOffloadAttribute {
         }
     }
 
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         match self {
             Self::Type(value) => out.push((*value).into()),
             Self::Pad => (),
@@ -807,7 +807,7 @@ macro_rules! stats_attribute {
 
             fn emit_value(
                 &self,
-                out: &mut Vec<u8>,
+                out: &mut EmitWriter<'_>,
             ) -> Result<(), EncodeError> {
                 match self {
                     $(Self::$variant(value) => $append(out, *value),)+

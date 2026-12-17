@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 
 use netlink_packet_core::{
-    DecodeErrorKind, DefaultNla, Emitable, Nla, NlaBuffer, Parseable,
-    ParseableParametrized,
+    DecodeErrorKind, DefaultNla, Emitable, NetlinkHeader, NetlinkMessage,
+    NetlinkPayload, Nla, NlaBuffer, Parseable, ParseableParametrized,
 };
-use netlink_packet_generic::{GenlFamily, GenlHeader};
+use netlink_packet_generic::{GenlFamily, GenlHeader, GenlMessage};
 use pretty_assertions::assert_eq;
 
 use crate::{
@@ -27,6 +27,38 @@ fn assert_parse_and_emit(raw: &[u8], expected: &MacsecMessage) {
     header.emit(&mut buffer).unwrap();
     expected.emit(&mut buffer).unwrap();
     assert_eq!(&buffer, &raw);
+}
+
+// The kernel assigns the ID of the `macsec` generic netlink family
+// dynamically. This is the ID on the host the iproute2 requests below were
+// captured on.
+const CAPTURED_FAMILY_ID: u16 = 0x43;
+
+/// Parse `raw`, an nlmon capture of a whole netlink request sent by iproute2,
+/// and check that it holds `expected`. Then build the same request from
+/// `expected` and check that emitting it reproduces `raw` byte for byte.
+fn assert_iproute2_request(raw: &[u8], expected: MacsecMessage) {
+    let parsed =
+        NetlinkMessage::<GenlMessage<MacsecMessage>>::deserialize(raw).unwrap();
+
+    let mut message = GenlMessage::from_payload(expected);
+    message.set_resolved_family_id(CAPTURED_FAMILY_ID);
+    assert_eq!(
+        parsed.payload,
+        NetlinkPayload::InnerMessage(message.clone())
+    );
+
+    let request = NetlinkMessage::new(
+        NetlinkHeader::new(
+            parsed.header.flags,
+            parsed.header.sequence_number,
+            parsed.header.port_number,
+        ),
+        NetlinkPayload::InnerMessage(message),
+    );
+    let mut emitted = Vec::new();
+    request.emit(&mut emitted).unwrap();
+    assert_eq!(emitted, raw);
 }
 
 // nlmon capture of the kernel reply to `ip macsec show` in a network
@@ -130,7 +162,7 @@ fn test_emit_add_txsa() {
     let mut buffer = Vec::new();
     GenlHeader {
         cmd: message.command(),
-        version: message.version(),
+        version: MacsecMessage::outbound_version(),
     }
     .emit(&mut buffer)
     .unwrap();
@@ -141,28 +173,32 @@ fn test_emit_add_txsa() {
     assert_eq!(parsed, message);
 }
 
+// nlmon capture of the request iproute2 7.3.0 sends for
+// `ip macsec add macsec0 rx port 1 address 0e:d1:49:08:27:85 on`,
+// where macsec0 has ifindex 7.
 #[test]
-fn test_emit_add_rxsc() {
-    let message = MacsecMessage::from_parts(
-        MacsecCmd::AddRxSc,
-        vec![MacsecAttribute::RxScConfig(vec![
-            MacsecRxScAttribute::Sci(0x0ed1490827840009),
-            MacsecRxScAttribute::Active(true),
-        ])],
+fn test_iproute2_add_rxsc_request() {
+    let raw: Vec<u8> = vec![
+        0x34, 0x00, 0x00, 0x00, 0x43, 0x00, 0x05, 0x00, 0x4a, 0x93, 0x23, 0x6b,
+        0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x00, 0x00, 0x08, 0x00, 0x01, 0x00,
+        0x07, 0x00, 0x00, 0x00, 0x18, 0x00, 0x02, 0x00, 0x0c, 0x00, 0x01, 0x00,
+        0x0e, 0xd1, 0x49, 0x08, 0x27, 0x85, 0x00, 0x01, 0x05, 0x00, 0x02, 0x00,
+        0x01, 0x00, 0x00, 0x00,
+    ];
+
+    assert_iproute2_request(
+        &raw,
+        MacsecMessage::from_parts(
+            MacsecCmd::AddRxSc,
+            vec![
+                MacsecAttribute::IfIndex(7),
+                MacsecAttribute::RxScConfig(vec![
+                    MacsecRxScAttribute::Sci(0x0ed1490827850001),
+                    MacsecRxScAttribute::Active(true),
+                ]),
+            ],
+        ),
     );
-
-    let mut buffer = Vec::new();
-    GenlHeader {
-        cmd: message.command(),
-        version: message.version(),
-    }
-    .emit(&mut buffer)
-    .unwrap();
-    message.emit(&mut buffer).unwrap();
-
-    let header = GenlHeader::parse(&buffer).unwrap();
-    let parsed = MacsecMessage::parse_with_param(&buffer[4..], header).unwrap();
-    assert_eq!(parsed, message);
 }
 
 #[test]
@@ -180,7 +216,7 @@ fn test_emit_offload() {
     let mut buffer = Vec::new();
     GenlHeader {
         cmd: message.command(),
-        version: message.version(),
+        version: MacsecMessage::outbound_version(),
     }
     .emit(&mut buffer)
     .unwrap();

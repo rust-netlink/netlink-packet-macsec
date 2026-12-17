@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 use netlink_packet_core::{
-    DecodeError, Emitable, EncodeError, ParseableParametrized,
+    DecodeError, EmitWriter, Emitable, EncodeError, ParseableParametrized,
 };
 use netlink_packet_generic::{GenlFamily, GenlHeader};
 
@@ -110,7 +110,7 @@ impl GenlFamily for MacsecMessage {
         MACSEC_GENL_NAME
     }
 
-    fn version(&self) -> u8 {
+    fn outbound_version() -> u8 {
         MACSEC_GENL_VERSION
     }
 
@@ -120,8 +120,8 @@ impl GenlFamily for MacsecMessage {
 }
 
 impl Emitable for MacsecMessage {
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
-        self.attributes.as_slice().emit(out)
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
+        self.attributes.as_slice().emit_nested(out)
     }
 }
 
