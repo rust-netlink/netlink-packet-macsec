@@ -9,12 +9,23 @@ use netlink_packet_core::{
     parse_u8, parse_u32, parse_u32_be, parse_u64, parse_u64_be,
 };
 
+/// An attribute set of the MACsec generic netlink family.
+pub(crate) trait AttributeSet: for<'a> Parseable<NlaBuffer<'a>> {
+    /// The `*_PAD` attribute the kernel inserts through
+    /// `nla_put_u64_64bit()` to 8-byte align 64-bit attributes of this set.
+    const PAD: Option<u16>;
+}
+
 pub(crate) fn parse_attributes<T>(buf: &[u8]) -> Result<Vec<T>, DecodeError>
 where
-    T: for<'a> Parseable<NlaBuffer<'a>>,
+    T: AttributeSet,
 {
     let mut attributes = Vec::new();
     for nla in NlasIterator::new(buf)? {
+        // PAD attributes are wire framing, not message data.
+        if T::PAD == Some(nla.kind_bare()) {
+            continue;
+        }
         attributes.push(
             T::parse(&nla)
                 .context("failed to parse macsec netlink attributes")?,
@@ -240,6 +251,10 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecAttribute {
     }
 }
 
+impl AttributeSet for MacsecAttribute {
+    const PAD: Option<u16> = None;
+}
+
 // The elements of `MACSEC_ATTR_TXSA_LIST` and `MACSEC_ATTR_RXSC_LIST` are
 // plain nested attributes without a kind of their own: every element is a
 // netlink attribute whose payload is another attribute list.
@@ -348,7 +363,6 @@ pub enum MacsecSecyAttribute {
     IncSci(bool),
     Es(bool),
     Scb(bool),
-    Pad,
     Other(DefaultNla),
 }
 
@@ -368,7 +382,6 @@ impl Nla for MacsecSecyAttribute {
             Self::IncSci(_) => MACSEC_SECY_ATTR_INC_SCI,
             Self::Es(_) => MACSEC_SECY_ATTR_ES,
             Self::Scb(_) => MACSEC_SECY_ATTR_SCB,
-            Self::Pad => MACSEC_SECY_ATTR_PAD,
             Self::Other(nla) => nla.kind(),
         }
     }
@@ -387,7 +400,6 @@ impl Nla for MacsecSecyAttribute {
             Self::Window(value) => append_u32(out, *value),
             Self::CipherSuite(value) => append_u64(out, (*value).into()),
             Self::Validate(value) => out.push((*value).into()),
-            Self::Pad => (),
             Self::Other(nla) => return nla.emit_value(out),
         }
         Ok(())
@@ -449,13 +461,16 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecSecyAttribute {
             MACSEC_SECY_ATTR_SCB => Self::Scb(
                 parse_bool(payload).context("invalid MACSEC_SECY_ATTR_SCB")?,
             ),
-            MACSEC_SECY_ATTR_PAD => Self::Pad,
             kind => Self::Other(
                 DefaultNla::parse(buf)
                     .context(format!("unknown MACSEC SECY NLA type {kind}"))?,
             ),
         })
     }
+}
+
+impl AttributeSet for MacsecSecyAttribute {
+    const PAD: Option<u16> = Some(MACSEC_SECY_ATTR_PAD);
 }
 
 const MACSEC_RXSC_ATTR_SCI: u16 = 1;
@@ -471,7 +486,6 @@ pub enum MacsecRxScAttribute {
     Active(bool),
     SaList(Vec<MacsecSaEntry>),
     Stats(Vec<MacsecRxScStatsAttribute>),
-    Pad,
     Other(DefaultNla),
 }
 
@@ -482,7 +496,6 @@ impl Nla for MacsecRxScAttribute {
             Self::Active(_) => MACSEC_RXSC_ATTR_ACTIVE,
             Self::SaList(_) => MACSEC_RXSC_ATTR_SA_LIST,
             Self::Stats(_) => MACSEC_RXSC_ATTR_STATS,
-            Self::Pad => MACSEC_RXSC_ATTR_PAD,
             Self::Other(nla) => nla.kind(),
         }
     }
@@ -493,7 +506,6 @@ impl Nla for MacsecRxScAttribute {
             Self::Active(value) => out.push(u8::from(*value)),
             Self::SaList(list) => list.as_slice().emit_nested(out)?,
             Self::Stats(attrs) => attrs.as_slice().emit_nested(out)?,
-            Self::Pad => (),
             Self::Other(nla) => return nla.emit_value(out),
         }
         Ok(())
@@ -516,13 +528,16 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecRxScAttribute {
                 Self::SaList(parse_nested_sa_entries(payload)?)
             }
             MACSEC_RXSC_ATTR_STATS => Self::Stats(parse_attributes(payload)?),
-            MACSEC_RXSC_ATTR_PAD => Self::Pad,
             kind => Self::Other(
                 DefaultNla::parse(buf)
                     .context(format!("unknown MACSEC RXSC NLA type {kind}"))?,
             ),
         })
     }
+}
+
+impl AttributeSet for MacsecRxScAttribute {
+    const PAD: Option<u16> = Some(MACSEC_RXSC_ATTR_PAD);
 }
 
 const MACSEC_SA_ATTR_AN: u16 = 1;
@@ -626,7 +641,6 @@ pub enum MacsecSaAttribute {
     Key(Vec<u8>),
     KeyId(MacsecKeyId),
     Stats(Vec<MacsecSaStatsAttribute>),
-    Pad,
     Ssci(u32),
     Salt(MacsecSalt),
     Other(DefaultNla),
@@ -644,7 +658,6 @@ impl fmt::Debug for MacsecSaAttribute {
             Self::Key(_) => f.write_str("Key([REDACTED])"),
             Self::KeyId(value) => f.debug_tuple("KeyId").field(value).finish(),
             Self::Stats(value) => f.debug_tuple("Stats").field(value).finish(),
-            Self::Pad => f.write_str("Pad"),
             Self::Ssci(value) => f.debug_tuple("Ssci").field(value).finish(),
             Self::Salt(value) => f.debug_tuple("Salt").field(value).finish(),
             Self::Other(value) => f.debug_tuple("Other").field(value).finish(),
@@ -661,7 +674,6 @@ impl Nla for MacsecSaAttribute {
             Self::Key(_) => MACSEC_SA_ATTR_KEY,
             Self::KeyId(_) => MACSEC_SA_ATTR_KEYID,
             Self::Stats(_) => MACSEC_SA_ATTR_STATS,
-            Self::Pad => MACSEC_SA_ATTR_PAD,
             Self::Ssci(_) => MACSEC_SA_ATTR_SSCI,
             Self::Salt(_) => MACSEC_SA_ATTR_SALT,
             Self::Other(nla) => nla.kind(),
@@ -677,7 +689,6 @@ impl Nla for MacsecSaAttribute {
             Self::Key(value) => append_bytes(out, value),
             Self::KeyId(value) => append_bytes(out, value.as_bytes()),
             Self::Stats(attrs) => attrs.as_slice().emit_nested(out)?,
-            Self::Pad => (),
             Self::Ssci(value) => append_u32_be(out, *value),
             Self::Salt(value) => append_bytes(out, value.as_bytes()),
             Self::Other(nla) => return nla.emit_value(out),
@@ -715,7 +726,6 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecSaAttribute {
                     .context("invalid MACSEC_SA_ATTR_KEYID")?,
             ),
             MACSEC_SA_ATTR_STATS => Self::Stats(parse_attributes(payload)?),
-            MACSEC_SA_ATTR_PAD => Self::Pad,
             MACSEC_SA_ATTR_SSCI => Self::Ssci(
                 parse_u32_be(payload).context("invalid MACSEC_SA_ATTR_SSCI")?,
             ),
@@ -731,6 +741,10 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecSaAttribute {
     }
 }
 
+impl AttributeSet for MacsecSaAttribute {
+    const PAD: Option<u16> = Some(MACSEC_SA_ATTR_PAD);
+}
+
 const MACSEC_OFFLOAD_ATTR_TYPE: u16 = 1;
 const MACSEC_OFFLOAD_ATTR_PAD: u16 = 2;
 
@@ -738,7 +752,6 @@ const MACSEC_OFFLOAD_ATTR_PAD: u16 = 2;
 #[non_exhaustive]
 pub enum MacsecOffloadAttribute {
     Type(MacSecOffload),
-    Pad,
     Other(DefaultNla),
 }
 
@@ -746,7 +759,6 @@ impl Nla for MacsecOffloadAttribute {
     fn kind(&self) -> u16 {
         match self {
             Self::Type(_) => MACSEC_OFFLOAD_ATTR_TYPE,
-            Self::Pad => MACSEC_OFFLOAD_ATTR_PAD,
             Self::Other(nla) => nla.kind(),
         }
     }
@@ -754,7 +766,6 @@ impl Nla for MacsecOffloadAttribute {
     fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         match self {
             Self::Type(value) => out.push((*value).into()),
-            Self::Pad => (),
             Self::Other(nla) => return nla.emit_value(out),
         }
         Ok(())
@@ -770,7 +781,6 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecOffloadAttribute {
                     .context("invalid MACSEC_OFFLOAD_ATTR_TYPE")?
                     .into(),
             ),
-            MACSEC_OFFLOAD_ATTR_PAD => Self::Pad,
             kind => {
                 Self::Other(DefaultNla::parse(buf).context(format!(
                     "unknown MACSEC OFFLOAD NLA type {kind}"
@@ -780,12 +790,17 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecOffloadAttribute {
     }
 }
 
+impl AttributeSet for MacsecOffloadAttribute {
+    const PAD: Option<u16> = Some(MACSEC_OFFLOAD_ATTR_PAD);
+}
+
 macro_rules! stats_attribute {
     (
         $name:ident,
         $type:ty,
         $parse:ident,
         $append:ident,
+        $pad:expr,
         $(
             $variant:ident => $kind:ident,
         )+
@@ -834,6 +849,10 @@ macro_rules! stats_attribute {
                 })
             }
         }
+
+        impl AttributeSet for $name {
+            const PAD: Option<u16> = $pad;
+        }
     };
 }
 
@@ -847,12 +866,14 @@ const MACSEC_RXSC_STATS_ATTR_IN_PKTS_LATE: u16 = 7;
 const MACSEC_RXSC_STATS_ATTR_IN_PKTS_NOT_VALID: u16 = 8;
 const MACSEC_RXSC_STATS_ATTR_IN_PKTS_NOT_USING_SA: u16 = 9;
 const MACSEC_RXSC_STATS_ATTR_IN_PKTS_UNUSED_SA: u16 = 10;
+const MACSEC_RXSC_STATS_ATTR_PAD: u16 = 11;
 
 stats_attribute!(
     MacsecRxScStatsAttribute,
     u64,
     parse_u64,
     append_u64,
+    Some(MACSEC_RXSC_STATS_ATTR_PAD),
     InOctetsValidated => MACSEC_RXSC_STATS_ATTR_IN_OCTETS_VALIDATED,
     InOctetsDecrypted => MACSEC_RXSC_STATS_ATTR_IN_OCTETS_DECRYPTED,
     InPktsUnchecked => MACSEC_RXSC_STATS_ATTR_IN_PKTS_UNCHECKED,
@@ -878,6 +899,7 @@ stats_attribute!(
     u32,
     parse_u32,
     append_u32,
+    None,
     InPktsOk => MACSEC_SA_STATS_ATTR_IN_PKTS_OK,
     InPktsInvalid => MACSEC_SA_STATS_ATTR_IN_PKTS_INVALID,
     InPktsNotValid => MACSEC_SA_STATS_ATTR_IN_PKTS_NOT_VALID,
@@ -891,12 +913,14 @@ const MACSEC_TXSC_STATS_ATTR_OUT_PKTS_PROTECTED: u16 = 1;
 const MACSEC_TXSC_STATS_ATTR_OUT_PKTS_ENCRYPTED: u16 = 2;
 const MACSEC_TXSC_STATS_ATTR_OUT_OCTETS_PROTECTED: u16 = 3;
 const MACSEC_TXSC_STATS_ATTR_OUT_OCTETS_ENCRYPTED: u16 = 4;
+const MACSEC_TXSC_STATS_ATTR_PAD: u16 = 5;
 
 stats_attribute!(
     MacsecTxScStatsAttribute,
     u64,
     parse_u64,
     append_u64,
+    Some(MACSEC_TXSC_STATS_ATTR_PAD),
     OutPktsProtected => MACSEC_TXSC_STATS_ATTR_OUT_PKTS_PROTECTED,
     OutPktsEncrypted => MACSEC_TXSC_STATS_ATTR_OUT_PKTS_ENCRYPTED,
     OutOctetsProtected => MACSEC_TXSC_STATS_ATTR_OUT_OCTETS_PROTECTED,
@@ -911,12 +935,14 @@ const MACSEC_SECY_STATS_ATTR_IN_PKTS_BAD_TAG: u16 = 5;
 const MACSEC_SECY_STATS_ATTR_IN_PKTS_UNKNOWN_SCI: u16 = 6;
 const MACSEC_SECY_STATS_ATTR_IN_PKTS_NO_SCI: u16 = 7;
 const MACSEC_SECY_STATS_ATTR_IN_PKTS_OVERRUN: u16 = 8;
+const MACSEC_SECY_STATS_ATTR_PAD: u16 = 9;
 
 stats_attribute!(
     MacsecSecyStatsAttribute,
     u64,
     parse_u64,
     append_u64,
+    Some(MACSEC_SECY_STATS_ATTR_PAD),
     OutPktsUntagged => MACSEC_SECY_STATS_ATTR_OUT_PKTS_UNTAGGED,
     InPktsUntagged => MACSEC_SECY_STATS_ATTR_IN_PKTS_UNTAGGED,
     OutPktsTooLong => MACSEC_SECY_STATS_ATTR_OUT_PKTS_TOO_LONG,
