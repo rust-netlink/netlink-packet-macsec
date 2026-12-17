@@ -584,6 +584,56 @@ fn test_iproute2_add_rxsc_request() {
     );
 }
 
+// nlmon capture of the request wpa_supplicant 2.12 sends through its
+// macsec_linux driver to enable RX SA 0 of the RX SC 0e:d1:49:08:27:85
+// port 1 on macsec1 (ifindex 10), once MKA negotiated a SAK with its peer.
+// Unlike iproute2, wpa_supplicant builds its requests with libnl 3.12, which
+// sets NLA_F_NESTED on nested attributes, and uses generic netlink version 0.
+#[test]
+fn test_wpa_supplicant_update_rxsa_request() {
+    let raw: Vec<u8> = vec![
+        0x40, 0x00, 0x00, 0x00, 0x43, 0x00, 0x05, 0x00, 0xe7, 0x58, 0xdc, 0x94,
+        0xc2, 0x0d, 0x45, 0xec, 0x09, 0x00, 0x00, 0x00, 0x08, 0x00, 0x01, 0x00,
+        0x0a, 0x00, 0x00, 0x00, 0x10, 0x00, 0x02, 0x80, 0x0c, 0x00, 0x01, 0x00,
+        0x0e, 0xd1, 0x49, 0x08, 0x27, 0x85, 0x00, 0x01, 0x14, 0x00, 0x03, 0x80,
+        0x05, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0x00, 0x02, 0x00,
+        0x01, 0x00, 0x00, 0x00,
+    ];
+
+    let parsed =
+        NetlinkMessage::<GenlMessage<MacsecMessage>>::deserialize(&raw)
+            .unwrap();
+    let NetlinkPayload::InnerMessage(message) = &parsed.payload else {
+        panic!("unexpected netlink payload {:?}", parsed.payload);
+    };
+    assert_eq!(
+        message.payload,
+        MacsecMessage::from_parts(
+            MacsecCmd::UpdateRxSa,
+            vec![
+                MacsecAttribute::IfIndex(10),
+                MacsecAttribute::RxScConfig(vec![MacsecRxScAttribute::Sci(
+                    0x0ed1490827850001
+                )]),
+                MacsecAttribute::SaConfig(vec![
+                    MacsecSaAttribute::An(0),
+                    MacsecSaAttribute::Active(true),
+                ]),
+            ],
+        )
+    );
+
+    // Like iproute2, this crate emits nested attributes without
+    // NLA_F_NESTED: MACSEC_ATTR_RXSC_CONFIG and MACSEC_ATTR_SA_CONFIG are
+    // emitted with kind 0x0002 and 0x0003 instead of 0x8002 and 0x8003.
+    let mut expected = raw.clone();
+    expected[31] = 0x00;
+    expected[47] = 0x00;
+    let mut emitted = Vec::new();
+    parsed.emit(&mut emitted).unwrap();
+    assert_eq!(emitted, expected);
+}
+
 #[test]
 fn test_emit_offload() {
     let message = MacsecMessage::from_parts(

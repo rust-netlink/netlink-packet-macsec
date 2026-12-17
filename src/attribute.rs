@@ -223,7 +223,7 @@ impl Nla for MacsecAttribute {
 impl<'a> Parseable<NlaBuffer<'a>> for MacsecAttribute {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
-        Ok(match buf.kind() {
+        Ok(match buf.kind_bare() {
             MACSEC_ATTR_IFINDEX => Self::IfIndex(
                 parse_u32(payload).context("invalid MACSEC_ATTR_IFINDEX")?,
             ),
@@ -379,7 +379,7 @@ impl Nla for MacsecSecyAttribute {
 impl<'a> Parseable<NlaBuffer<'a>> for MacsecSecyAttribute {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
-        Ok(match buf.kind() {
+        Ok(match buf.kind_bare() {
             MACSEC_SECY_ATTR_SCI => Self::Sci(
                 parse_u64_be(payload)
                     .context("invalid MACSEC_SECY_ATTR_SCI")?,
@@ -486,7 +486,7 @@ impl Nla for MacsecRxScAttribute {
 impl<'a> Parseable<NlaBuffer<'a>> for MacsecRxScAttribute {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
-        Ok(match buf.kind() {
+        Ok(match buf.kind_bare() {
             MACSEC_RXSC_ATTR_SCI => Self::Sci(
                 parse_u64_be(payload)
                     .context("invalid MACSEC_RXSC_ATTR_SCI")?,
@@ -683,7 +683,7 @@ impl Nla for MacsecSaAttribute {
 impl<'a> Parseable<NlaBuffer<'a>> for MacsecSaAttribute {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
-        Ok(match buf.kind() {
+        Ok(match buf.kind_bare() {
             MACSEC_SA_ATTR_AN => Self::An(
                 parse_u8(payload).context("invalid MACSEC_SA_ATTR_AN")?,
             ),
@@ -758,7 +758,7 @@ impl Nla for MacsecOffloadAttribute {
 impl<'a> Parseable<NlaBuffer<'a>> for MacsecOffloadAttribute {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
-        Ok(match buf.kind() {
+        Ok(match buf.kind_bare() {
             MACSEC_OFFLOAD_ATTR_TYPE => Self::Type(
                 parse_u8(payload)
                     .context("invalid MACSEC_OFFLOAD_ATTR_TYPE")?
@@ -818,7 +818,7 @@ macro_rules! stats_attribute {
         impl<'a> Parseable<NlaBuffer<'a>> for $name {
             fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
                 let payload = buf.value();
-                Ok(match buf.kind() {
+                Ok(match buf.kind_bare() {
                     $($kind => Self::$variant(
                         $parse(payload).context(concat!(
                             "invalid ",
