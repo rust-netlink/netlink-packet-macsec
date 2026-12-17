@@ -13,6 +13,7 @@ description = "MACsec generic netlink packet definitions"
 [dependencies]
 netlink-packet-core = "1.0.0"
 netlink-packet-generic = "1.0.0-rc3"
+zeroize = "1.9.2"
 
 [dev-dependencies]
 pretty_assertions = "1.4.1"

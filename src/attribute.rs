@@ -8,6 +8,7 @@ use netlink_packet_core::{
     append_bytes, append_u32, append_u32_be, append_u64, append_u64_be,
     parse_u8, parse_u32, parse_u32_be, parse_u64, parse_u64_be,
 };
+use zeroize::Zeroize;
 
 /// An attribute set of the MACsec generic netlink family.
 pub(crate) trait AttributeSet: for<'a> Parseable<NlaBuffer<'a>> {
@@ -559,6 +560,10 @@ impl TryFrom<&[u8]> for MacsecKeyId {
 }
 
 /// The 96-bit salt used by an XPN MACsec secure association.
+///
+/// The salt is wiped from memory when dropped. Copies made elsewhere, like
+/// the array it was created from or the netlink buffers it was parsed from
+/// or emitted to, are not wiped.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct MacsecSalt([u8; MACSEC_SALT_LEN]);
 
@@ -600,12 +605,21 @@ impl fmt::Debug for MacsecSalt {
     }
 }
 
+impl Drop for MacsecSalt {
+    fn drop(&mut self) {
+        self.0.zeroize();
+    }
+}
+
 /// The secret key of a MACsec secure association.
 ///
 /// The kernel requires it to be as long as the key of the cipher suite of
 /// the SecY: 16 bytes for GCM-AES-128 and GCM-AES-XPN-128, 32 bytes for
 /// GCM-AES-256 and GCM-AES-XPN-256. The `Debug` output does not include the
 /// key.
+///
+/// The key is wiped from memory when dropped. Copies made elsewhere, like
+/// the netlink buffers it was parsed from or emitted to, are not wiped.
 #[derive(Clone, PartialEq, Eq)]
 pub struct MacsecKey(Vec<u8>);
 
@@ -630,6 +644,12 @@ impl From<Vec<u8>> for MacsecKey {
 impl fmt::Debug for MacsecKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("MacsecKey([REDACTED])")
+    }
+}
+
+impl Drop for MacsecKey {
+    fn drop(&mut self) {
+        self.0.zeroize();
     }
 }
 
