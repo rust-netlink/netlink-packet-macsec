@@ -1,4 +1,26 @@
 # Changelog
+## [1.0.0-rc2] - 2026-12-18
+### Breaking changes
+ - API break: use netlink-packet-generic 1.0.0-rc3 and netlink-packet-core
+   1.0.0. (952a7d8)
+ - API break: skip MACsec PAD attributes when parsing and remove the `Pad`
+   variants. (48cd567)
+ - API break: wrap MACsec SA keys in `MacSecKey`. (8879d2a)
+ - API break: do not derive `Copy` for `MacSecSalt`. (6a50685)
+ - API break: use attribute lists for MACsec SA and RX SC list elements and
+   remove `MacsecSaEntry` and `MacsecRxScEntry`. (9cf7b32)
+ - API break: use `MacSecSci` instead of `u64` for MACsec secure channel
+   identifiers. (1d868d8)
+ - API break: rename the `Macsec*` types to `MacSec*`, for example
+   `MacsecMessage` to `MacSecMessage`. (d804605)
+
+### New features
+ - N/A
+
+### Bug fixes
+ - Match MACsec attribute kinds without NLA flags. (433be44)
+ - Wipe MACsec keys and salts on drop. (b4f2694)
+
 ## [1.0.0-rc1] - 2026-12-09
 ### Breaking changes
  - API break: adapt to the `netlink-packet-core` 1.0 emission API.
