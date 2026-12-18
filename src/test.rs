@@ -8,18 +8,18 @@ use netlink_packet_generic::{GenlFamily, GenlHeader, GenlMessage};
 use pretty_assertions::assert_eq;
 
 use crate::{
-    MacsecAttribute, MacsecCipherId, MacsecCmd, MacsecKey, MacsecKeyId,
-    MacsecMessage, MacsecOffload, MacsecOffloadAttribute, MacsecRxScAttribute,
-    MacsecRxScStatsAttribute, MacsecSaAttribute, MacsecSaStatsAttribute,
-    MacsecSalt, MacsecSci, MacsecSecyAttribute, MacsecValidate,
+    MacSecAttribute, MacSecCipherId, MacSecCmd, MacSecKey, MacSecKeyId,
+    MacSecMessage, MacSecOffload, MacSecOffloadAttribute, MacSecRxScAttribute,
+    MacSecRxScStatsAttribute, MacSecSaAttribute, MacSecSaStatsAttribute,
+    MacSecSalt, MacSecSci, MacSecSecyAttribute, MacSecValidate,
 };
 
 /// Parse `raw` (generic netlink header followed by attributes) and check
 /// that emitting the parsed message reproduces `raw` byte for byte.
-fn assert_parse_and_emit(raw: &[u8], expected: &MacsecMessage) {
+fn assert_parse_and_emit(raw: &[u8], expected: &MacSecMessage) {
     let header = GenlHeader::parse(raw).unwrap();
     assert_eq!(
-        &MacsecMessage::parse_with_param(&raw[4..], header).unwrap(),
+        &MacSecMessage::parse_with_param(&raw[4..], header).unwrap(),
         expected
     );
 
@@ -37,9 +37,9 @@ const CAPTURED_FAMILY_ID: u16 = 0x43;
 /// Parse `raw`, an nlmon capture of a whole netlink request sent by iproute2,
 /// and check that it holds `expected`. Then build the same request from
 /// `expected` and check that emitting it reproduces `raw` byte for byte.
-fn assert_iproute2_request(raw: &[u8], expected: MacsecMessage) {
+fn assert_iproute2_request(raw: &[u8], expected: MacSecMessage) {
     let parsed =
-        NetlinkMessage::<GenlMessage<MacsecMessage>>::deserialize(raw).unwrap();
+        NetlinkMessage::<GenlMessage<MacSecMessage>>::deserialize(raw).unwrap();
 
     let mut message = GenlMessage::from_payload(expected);
     message.set_resolved_family_id(CAPTURED_FAMILY_ID);
@@ -124,8 +124,8 @@ fn test_parse_kernel_reply() {
     ];
 
     let header = GenlHeader::parse(&raw).unwrap();
-    let message = MacsecMessage::parse_with_param(&raw[4..], header).unwrap();
-    assert_eq!(message.cmd, MacsecCmd::GetTxSc);
+    let message = MacSecMessage::parse_with_param(&raw[4..], header).unwrap();
+    assert_eq!(message.cmd, MacSecCmd::GetTxSc);
 
     let mut emitted = Vec::new();
     header.emit(&mut emitted).unwrap();
@@ -248,10 +248,10 @@ fn test_parse_kernel_reply_with_pad() {
     ];
 
     let expected =
-        NetlinkMessage::<GenlMessage<MacsecMessage>>::deserialize(&captured)
+        NetlinkMessage::<GenlMessage<MacSecMessage>>::deserialize(&captured)
             .unwrap();
     let parsed =
-        NetlinkMessage::<GenlMessage<MacsecMessage>>::deserialize(&padded)
+        NetlinkMessage::<GenlMessage<MacSecMessage>>::deserialize(&padded)
             .unwrap();
     assert_eq!(parsed.payload, expected.payload);
 
@@ -358,89 +358,89 @@ fn test_parse_kernel_reply_with_lists() {
         0x05, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00,
     ];
 
-    let tx_sa_stats = MacsecSaAttribute::Stats(vec![
-        MacsecSaStatsAttribute::OutPktsProtected(0),
-        MacsecSaStatsAttribute::OutPktsEncrypted(0),
+    let tx_sa_stats = MacSecSaAttribute::Stats(vec![
+        MacSecSaStatsAttribute::OutPktsProtected(0),
+        MacSecSaStatsAttribute::OutPktsEncrypted(0),
     ]);
-    let rx_sa_stats = MacsecSaAttribute::Stats(vec![
-        MacsecSaStatsAttribute::InPktsOk(0),
-        MacsecSaStatsAttribute::InPktsInvalid(0),
-        MacsecSaStatsAttribute::InPktsNotValid(0),
-        MacsecSaStatsAttribute::InPktsNotUsingSa(0),
-        MacsecSaStatsAttribute::InPktsUnusedSa(0),
+    let rx_sa_stats = MacSecSaAttribute::Stats(vec![
+        MacSecSaStatsAttribute::InPktsOk(0),
+        MacSecSaStatsAttribute::InPktsInvalid(0),
+        MacSecSaStatsAttribute::InPktsNotValid(0),
+        MacSecSaStatsAttribute::InPktsNotUsingSa(0),
+        MacSecSaStatsAttribute::InPktsUnusedSa(0),
     ]);
-    let rx_sc_stats = MacsecRxScAttribute::Stats(vec![
-        MacsecRxScStatsAttribute::InOctetsValidated(0),
-        MacsecRxScStatsAttribute::InOctetsDecrypted(0),
-        MacsecRxScStatsAttribute::InPktsUnchecked(0),
-        MacsecRxScStatsAttribute::InPktsDelayed(0),
-        MacsecRxScStatsAttribute::InPktsOk(0),
-        MacsecRxScStatsAttribute::InPktsInvalid(0),
-        MacsecRxScStatsAttribute::InPktsLate(0),
-        MacsecRxScStatsAttribute::InPktsNotValid(0),
-        MacsecRxScStatsAttribute::InPktsNotUsingSa(0),
-        MacsecRxScStatsAttribute::InPktsUnusedSa(0),
+    let rx_sc_stats = MacSecRxScAttribute::Stats(vec![
+        MacSecRxScStatsAttribute::InOctetsValidated(0),
+        MacSecRxScStatsAttribute::InOctetsDecrypted(0),
+        MacSecRxScStatsAttribute::InPktsUnchecked(0),
+        MacSecRxScStatsAttribute::InPktsDelayed(0),
+        MacSecRxScStatsAttribute::InPktsOk(0),
+        MacSecRxScStatsAttribute::InPktsInvalid(0),
+        MacSecRxScStatsAttribute::InPktsLate(0),
+        MacSecRxScStatsAttribute::InPktsNotValid(0),
+        MacSecRxScStatsAttribute::InPktsNotUsingSa(0),
+        MacSecRxScStatsAttribute::InPktsUnusedSa(0),
     ]);
     let key_id = |first: u8| {
-        let mut bytes = [0u8; MacsecKeyId::LEN];
+        let mut bytes = [0u8; MacSecKeyId::LEN];
         bytes[0] = first;
-        MacsecSaAttribute::KeyId(MacsecKeyId::new(bytes))
+        MacSecSaAttribute::KeyId(MacSecKeyId::new(bytes))
     };
-    let expected_tx_sa_list = MacsecAttribute::TxSaList(vec![
+    let expected_tx_sa_list = MacSecAttribute::TxSaList(vec![
         vec![
             tx_sa_stats.clone(),
-            MacsecSaAttribute::An(2),
-            MacsecSaAttribute::Pn32(1),
+            MacSecSaAttribute::An(2),
+            MacSecSaAttribute::Pn32(1),
             key_id(0x02),
-            MacsecSaAttribute::Active(true),
+            MacSecSaAttribute::Active(true),
         ],
         vec![
             tx_sa_stats,
-            MacsecSaAttribute::An(3),
-            MacsecSaAttribute::Pn32(100),
+            MacSecSaAttribute::An(3),
+            MacSecSaAttribute::Pn32(100),
             key_id(0x03),
-            MacsecSaAttribute::Active(false),
+            MacSecSaAttribute::Active(false),
         ],
     ]);
     // The kernel dumps the RX SC added last first.
-    let expected_rx_sc_list = MacsecAttribute::RxScList(vec![
+    let expected_rx_sc_list = MacSecAttribute::RxScList(vec![
         vec![
-            MacsecRxScAttribute::Active(false),
-            MacsecRxScAttribute::Sci(MacsecSci::new(
+            MacSecRxScAttribute::Active(false),
+            MacSecRxScAttribute::Sci(MacSecSci::new(
                 [0x0e, 0xd1, 0x49, 0x08, 0x27, 0x86],
                 2,
             )),
             rx_sc_stats.clone(),
-            MacsecRxScAttribute::SaList(vec![]),
+            MacSecRxScAttribute::SaList(vec![]),
         ],
         vec![
-            MacsecRxScAttribute::Active(true),
-            MacsecRxScAttribute::Sci(MacsecSci::new(
+            MacSecRxScAttribute::Active(true),
+            MacSecRxScAttribute::Sci(MacSecSci::new(
                 [0x0e, 0xd1, 0x49, 0x08, 0x27, 0x85],
                 1,
             )),
             rx_sc_stats,
-            MacsecRxScAttribute::SaList(vec![
+            MacSecRxScAttribute::SaList(vec![
                 vec![
                     rx_sa_stats.clone(),
-                    MacsecSaAttribute::An(0),
-                    MacsecSaAttribute::Pn32(1),
+                    MacSecSaAttribute::An(0),
+                    MacSecSaAttribute::Pn32(1),
                     key_id(0x10),
-                    MacsecSaAttribute::Active(true),
+                    MacSecSaAttribute::Active(true),
                 ],
                 vec![
                     rx_sa_stats,
-                    MacsecSaAttribute::An(3),
-                    MacsecSaAttribute::Pn32(7),
+                    MacSecSaAttribute::An(3),
+                    MacSecSaAttribute::Pn32(7),
                     key_id(0x13),
-                    MacsecSaAttribute::Active(false),
+                    MacSecSaAttribute::Active(false),
                 ],
             ]),
         ],
     ]);
 
     let parsed =
-        NetlinkMessage::<GenlMessage<MacsecMessage>>::deserialize(&raw)
+        NetlinkMessage::<GenlMessage<MacSecMessage>>::deserialize(&raw)
             .unwrap();
     let NetlinkPayload::InnerMessage(message) = &parsed.payload else {
         panic!("unexpected netlink payload {:?}", parsed.payload);
@@ -449,13 +449,13 @@ fn test_parse_kernel_reply_with_lists() {
     assert_eq!(
         attributes
             .iter()
-            .find(|attr| matches!(attr, MacsecAttribute::TxSaList(_))),
+            .find(|attr| matches!(attr, MacSecAttribute::TxSaList(_))),
         Some(&expected_tx_sa_list)
     );
     assert_eq!(
         attributes
             .iter()
-            .find(|attr| matches!(attr, MacsecAttribute::RxScList(_))),
+            .find(|attr| matches!(attr, MacSecAttribute::RxScList(_))),
         Some(&expected_rx_sc_list)
     );
 
@@ -471,7 +471,7 @@ fn test_parse_kernel_dump_request() {
         0x00, // genlmsghdr: MACSEC_CMD_GET_TXSC, version 1
     ];
 
-    assert_parse_and_emit(&raw, &MacsecMessage::new(MacsecCmd::GetTxSc));
+    assert_parse_and_emit(&raw, &MacSecMessage::new(MacSecCmd::GetTxSc));
 }
 
 // nlmon capture of the request iproute2 7.3.0 sends for
@@ -492,22 +492,22 @@ fn test_iproute2_add_txsa_request() {
 
     assert_iproute2_request(
         &raw,
-        MacsecMessage::from_parts(
-            MacsecCmd::AddTxSa,
+        MacSecMessage::from_parts(
+            MacSecCmd::AddTxSa,
             vec![
-                MacsecAttribute::IfIndex(7),
-                MacsecAttribute::SaConfig(vec![
-                    MacsecSaAttribute::An(0),
-                    MacsecSaAttribute::Pn32(1),
-                    MacsecSaAttribute::KeyId(MacsecKeyId::new([
+                MacSecAttribute::IfIndex(7),
+                MacSecAttribute::SaConfig(vec![
+                    MacSecSaAttribute::An(0),
+                    MacSecSaAttribute::Pn32(1),
+                    MacSecSaAttribute::KeyId(MacSecKeyId::new([
                         0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01,
                         0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
                     ])),
-                    MacsecSaAttribute::Key(MacsecKey::new(vec![
+                    MacSecSaAttribute::Key(MacSecKey::new(vec![
                         0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
                         0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
                     ])),
-                    MacsecSaAttribute::Active(true),
+                    MacSecSaAttribute::Active(true),
                 ]),
             ],
         ),
@@ -535,27 +535,27 @@ fn test_iproute2_add_xpn_txsa_request() {
 
     assert_iproute2_request(
         &raw,
-        MacsecMessage::from_parts(
-            MacsecCmd::AddTxSa,
+        MacSecMessage::from_parts(
+            MacSecCmd::AddTxSa,
             vec![
-                MacsecAttribute::IfIndex(8),
-                MacsecAttribute::SaConfig(vec![
-                    MacsecSaAttribute::An(0),
-                    MacsecSaAttribute::Pn64(1),
-                    MacsecSaAttribute::Salt(MacsecSalt::new([
+                MacSecAttribute::IfIndex(8),
+                MacSecAttribute::SaConfig(vec![
+                    MacSecSaAttribute::An(0),
+                    MacSecSaAttribute::Pn64(1),
+                    MacSecSaAttribute::Salt(MacSecSalt::new([
                         0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12,
                         0x13, 0x14, 0x15,
                     ])),
-                    MacsecSaAttribute::Ssci(7),
-                    MacsecSaAttribute::KeyId(MacsecKeyId::new([
+                    MacSecSaAttribute::Ssci(7),
+                    MacSecSaAttribute::KeyId(MacSecKeyId::new([
                         0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10, 0xfe,
                         0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10,
                     ])),
-                    MacsecSaAttribute::Key(MacsecKey::new(vec![
+                    MacSecSaAttribute::Key(MacSecKey::new(vec![
                         0xff, 0xee, 0xdd, 0xcc, 0xbb, 0xaa, 0x99, 0x88, 0x77,
                         0x66, 0x55, 0x44, 0x33, 0x22, 0x11, 0x00,
                     ])),
-                    MacsecSaAttribute::Active(true),
+                    MacSecSaAttribute::Active(true),
                 ]),
             ],
         ),
@@ -577,16 +577,16 @@ fn test_iproute2_add_rxsc_request() {
 
     assert_iproute2_request(
         &raw,
-        MacsecMessage::from_parts(
-            MacsecCmd::AddRxSc,
+        MacSecMessage::from_parts(
+            MacSecCmd::AddRxSc,
             vec![
-                MacsecAttribute::IfIndex(7),
-                MacsecAttribute::RxScConfig(vec![
-                    MacsecRxScAttribute::Sci(MacsecSci::new(
+                MacSecAttribute::IfIndex(7),
+                MacSecAttribute::RxScConfig(vec![
+                    MacSecRxScAttribute::Sci(MacSecSci::new(
                         [0x0e, 0xd1, 0x49, 0x08, 0x27, 0x85],
                         1,
                     )),
-                    MacsecRxScAttribute::Active(true),
+                    MacSecRxScAttribute::Active(true),
                 ]),
             ],
         ),
@@ -610,23 +610,23 @@ fn test_wpa_supplicant_update_rxsa_request() {
     ];
 
     let parsed =
-        NetlinkMessage::<GenlMessage<MacsecMessage>>::deserialize(&raw)
+        NetlinkMessage::<GenlMessage<MacSecMessage>>::deserialize(&raw)
             .unwrap();
     let NetlinkPayload::InnerMessage(message) = &parsed.payload else {
         panic!("unexpected netlink payload {:?}", parsed.payload);
     };
     assert_eq!(
         message.payload,
-        MacsecMessage::from_parts(
-            MacsecCmd::UpdateRxSa,
+        MacSecMessage::from_parts(
+            MacSecCmd::UpdateRxSa,
             vec![
-                MacsecAttribute::IfIndex(10),
-                MacsecAttribute::RxScConfig(vec![MacsecRxScAttribute::Sci(
-                    MacsecSci::new([0x0e, 0xd1, 0x49, 0x08, 0x27, 0x85], 1),
+                MacSecAttribute::IfIndex(10),
+                MacSecAttribute::RxScConfig(vec![MacSecRxScAttribute::Sci(
+                    MacSecSci::new([0x0e, 0xd1, 0x49, 0x08, 0x27, 0x85], 1),
                 )]),
-                MacsecAttribute::SaConfig(vec![
-                    MacsecSaAttribute::An(0),
-                    MacsecSaAttribute::Active(true),
+                MacSecAttribute::SaConfig(vec![
+                    MacSecSaAttribute::An(0),
+                    MacSecSaAttribute::Active(true),
                 ]),
             ],
         )
@@ -645,12 +645,12 @@ fn test_wpa_supplicant_update_rxsa_request() {
 
 #[test]
 fn test_emit_offload() {
-    let message = MacsecMessage::from_parts(
-        MacsecCmd::UpdateOffload,
+    let message = MacSecMessage::from_parts(
+        MacSecCmd::UpdateOffload,
         vec![
-            MacsecAttribute::IfIndex(3),
-            MacsecAttribute::Offload(vec![MacsecOffloadAttribute::Type(
-                MacsecOffload::Mac,
+            MacSecAttribute::IfIndex(3),
+            MacSecAttribute::Offload(vec![MacSecOffloadAttribute::Type(
+                MacSecOffload::Mac,
             )]),
         ],
     );
@@ -658,46 +658,46 @@ fn test_emit_offload() {
     let mut buffer = Vec::new();
     GenlHeader {
         cmd: message.command(),
-        version: MacsecMessage::outbound_version(),
+        version: MacSecMessage::outbound_version(),
     }
     .emit(&mut buffer)
     .unwrap();
     message.emit(&mut buffer).unwrap();
 
     let header = GenlHeader::parse(&buffer).unwrap();
-    let parsed = MacsecMessage::parse_with_param(&buffer[4..], header).unwrap();
+    let parsed = MacSecMessage::parse_with_param(&buffer[4..], header).unwrap();
     assert_eq!(parsed, message);
 }
 
 #[test]
 fn test_attribute_conversions() {
     assert_eq!(
-        MacsecCipherId::from(0x0080020001000001),
-        MacsecCipherId::Other(0x0080020001000001)
+        MacSecCipherId::from(0x0080020001000001),
+        MacSecCipherId::Other(0x0080020001000001)
     );
     assert_eq!(
-        u64::from(MacsecCipherId::Other(0x0080020001000001)),
+        u64::from(MacSecCipherId::Other(0x0080020001000001)),
         0x0080020001000001
     );
     assert_eq!(
-        MacsecCipherId::from(0x0080C20001000004),
-        MacsecCipherId::GcmAesXpn256
+        MacSecCipherId::from(0x0080C20001000004),
+        MacSecCipherId::GcmAesXpn256
     );
-    assert_eq!(u64::from(MacsecCipherId::GcmAes256), 0x0080C20001000002);
-    assert_eq!(MacsecValidate::from(2), MacsecValidate::Strict);
-    assert_eq!(u8::from(MacsecValidate::Check), 1);
-    assert_eq!(MacsecOffload::from(1), MacsecOffload::Phy);
-    assert_eq!(u8::from(MacsecOffload::Off), 0);
+    assert_eq!(u64::from(MacSecCipherId::GcmAes256), 0x0080C20001000002);
+    assert_eq!(MacSecValidate::from(2), MacSecValidate::Strict);
+    assert_eq!(u8::from(MacSecValidate::Check), 1);
+    assert_eq!(MacSecOffload::from(1), MacSecOffload::Phy);
+    assert_eq!(u8::from(MacSecOffload::Off), 0);
 }
 
 #[test]
 fn test_removed_default_cipher_round_trip() {
     let raw = [12, 0, 4, 0, 0x01, 0x00, 0x00, 0x01, 0x00, 0x02, 0x80, 0x00];
     let nla = NlaBuffer::new(&raw).unwrap();
-    let expected = MacsecSecyAttribute::CipherSuite(MacsecCipherId::Other(
+    let expected = MacSecSecyAttribute::CipherSuite(MacSecCipherId::Other(
         0x0080020001000001,
     ));
-    let parsed = MacsecSecyAttribute::parse(&nla).unwrap();
+    let parsed = MacSecSecyAttribute::parse(&nla).unwrap();
     assert_eq!(parsed, expected);
 
     let mut emitted = Vec::new();
@@ -709,7 +709,7 @@ fn test_removed_default_cipher_round_trip() {
 fn test_boolean_rejects_non_boolean() {
     let raw = [5, 0, 2, 0, 2];
     let nla = NlaBuffer::new(&raw).unwrap();
-    let error = MacsecSaAttribute::parse(&nla).unwrap_err();
+    let error = MacSecSaAttribute::parse(&nla).unwrap_err();
     assert_eq!(error.kind(), DecodeErrorKind::InvalidValue);
 }
 
@@ -717,8 +717,8 @@ fn test_boolean_rejects_non_boolean() {
 fn test_stats_widths_are_exact() {
     let sa_raw = [8, 0, 1, 0, 0x34, 0x12, 0x00, 0x00];
     let sa_nla = NlaBuffer::new(&sa_raw).unwrap();
-    let sa = MacsecSaStatsAttribute::parse(&sa_nla).unwrap();
-    assert_eq!(sa, MacsecSaStatsAttribute::InPktsOk(0x1234));
+    let sa = MacSecSaStatsAttribute::parse(&sa_nla).unwrap();
+    assert_eq!(sa, MacSecSaStatsAttribute::InPktsOk(0x1234));
     let mut emitted = Vec::new();
     sa.emit(&mut emitted).unwrap();
     assert_eq!(emitted, sa_raw);
@@ -726,15 +726,15 @@ fn test_stats_widths_are_exact() {
     let rx_sc_raw =
         [12, 0, 1, 0, 0x34, 0x12, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
     let rx_sc_nla = NlaBuffer::new(&rx_sc_raw).unwrap();
-    let rx_sc = MacsecRxScStatsAttribute::parse(&rx_sc_nla).unwrap();
-    assert_eq!(rx_sc, MacsecRxScStatsAttribute::InOctetsValidated(0x1234));
+    let rx_sc = MacSecRxScStatsAttribute::parse(&rx_sc_nla).unwrap();
+    assert_eq!(rx_sc, MacSecRxScStatsAttribute::InOctetsValidated(0x1234));
     let mut emitted = Vec::new();
     rx_sc.emit(&mut emitted).unwrap();
     assert_eq!(emitted, rx_sc_raw);
 
     let wrong_width = [12, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     let wrong_nla = NlaBuffer::new(&wrong_width).unwrap();
-    let error = MacsecSaStatsAttribute::parse(&wrong_nla).unwrap_err();
+    let error = MacSecSaStatsAttribute::parse(&wrong_nla).unwrap_err();
     assert_eq!(error.kind(), DecodeErrorKind::InvalidValue);
 }
 
@@ -744,10 +744,10 @@ fn test_fixed_size_sa_material() {
         20, 0, 5, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
     ];
     let key_id_nla = NlaBuffer::new(&key_id_raw).unwrap();
-    let key_id = MacsecSaAttribute::parse(&key_id_nla).unwrap();
+    let key_id = MacSecSaAttribute::parse(&key_id_nla).unwrap();
     assert_eq!(
         key_id,
-        MacsecSaAttribute::KeyId(MacsecKeyId::new([
+        MacSecSaAttribute::KeyId(MacSecKeyId::new([
             1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
         ]))
     );
@@ -757,10 +757,10 @@ fn test_fixed_size_sa_material() {
 
     let salt_raw = [16, 0, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
     let salt_nla = NlaBuffer::new(&salt_raw).unwrap();
-    let salt = MacsecSaAttribute::parse(&salt_nla).unwrap();
+    let salt = MacSecSaAttribute::parse(&salt_nla).unwrap();
     assert_eq!(
         salt,
-        MacsecSaAttribute::Salt(MacsecSalt::new([
+        MacSecSaAttribute::Salt(MacSecSalt::new([
             1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
         ]))
     );
@@ -773,45 +773,45 @@ fn test_fixed_size_sa_material() {
 fn test_invalid_fixed_size_sa_material() {
     let key_id_raw = [5, 0, 5, 0, 1];
     let key_id_nla = NlaBuffer::new(&key_id_raw).unwrap();
-    let error = MacsecSaAttribute::parse(&key_id_nla).unwrap_err();
+    let error = MacSecSaAttribute::parse(&key_id_nla).unwrap_err();
     assert_eq!(error.kind(), DecodeErrorKind::InvalidValue);
 
     let salt_raw = [5, 0, 9, 0, 1];
     let salt_nla = NlaBuffer::new(&salt_raw).unwrap();
-    let error = MacsecSaAttribute::parse(&salt_nla).unwrap_err();
+    let error = MacSecSaAttribute::parse(&salt_nla).unwrap_err();
     assert_eq!(error.kind(), DecodeErrorKind::InvalidValue);
 }
 
 #[test]
 fn test_key_material_is_redacted() {
-    let message = MacsecMessage::from_parts(
-        MacsecCmd::AddTxSa,
-        vec![MacsecAttribute::SaConfig(vec![
-            MacsecSaAttribute::Key(MacsecKey::new(vec![0x81; 16])),
-            MacsecSaAttribute::Salt(MacsecSalt::new([0x82; 12])),
+    let message = MacSecMessage::from_parts(
+        MacSecCmd::AddTxSa,
+        vec![MacSecAttribute::SaConfig(vec![
+            MacSecSaAttribute::Key(MacSecKey::new(vec![0x81; 16])),
+            MacSecSaAttribute::Salt(MacSecSalt::new([0x82; 12])),
         ])],
     );
     let debug = format!("{message:?}");
     assert!(!debug.contains("129"));
     assert!(!debug.contains("130"));
-    assert!(debug.contains("Key(MacsecKey([REDACTED]))"));
-    assert!(debug.contains("MacsecSalt([REDACTED])"));
+    assert!(debug.contains("Key(MacSecKey([REDACTED]))"));
+    assert!(debug.contains("MacSecSalt([REDACTED])"));
 }
 
 #[test]
 fn test_unknown_command_round_trip() {
     let raw = [42, 1, 0, 0];
-    assert_parse_and_emit(&raw, &MacsecMessage::new(MacsecCmd::Other(42)));
+    assert_parse_and_emit(&raw, &MacSecMessage::new(MacSecCmd::Other(42)));
 }
 
 #[test]
 fn test_unknown_attribute_round_trip() {
     let raw = [7, 0, 99, 0, 1, 2, 3, 0];
     let nla = NlaBuffer::new(&raw).unwrap();
-    let parsed = MacsecAttribute::parse(&nla).unwrap();
+    let parsed = MacSecAttribute::parse(&nla).unwrap();
     assert_eq!(
         parsed,
-        MacsecAttribute::Other(DefaultNla::new(99, vec![1, 2, 3]))
+        MacSecAttribute::Other(DefaultNla::new(99, vec![1, 2, 3]))
     );
 
     let mut emitted = Vec::new();
@@ -821,13 +821,13 @@ fn test_unknown_attribute_round_trip() {
 
 #[test]
 fn test_family_name() {
-    assert_eq!(MacsecMessage::family_name(), "macsec");
+    assert_eq!(MacSecMessage::family_name(), "macsec");
 }
 
 #[test]
 fn test_default_message() {
     assert_eq!(
-        MacsecMessage::default(),
-        MacsecMessage::new(MacsecCmd::GetTxSc)
+        MacSecMessage::default(),
+        MacSecMessage::new(MacSecCmd::GetTxSc)
     );
 }

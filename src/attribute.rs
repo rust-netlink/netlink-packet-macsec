@@ -63,7 +63,7 @@ const MACSEC_OFFLOAD_MAC: u8 = 2;
 /// the kernel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum MacsecCipherId {
+pub enum MacSecCipherId {
     GcmAes128,
     GcmAes256,
     GcmAesXpn128,
@@ -71,7 +71,7 @@ pub enum MacsecCipherId {
     Other(u64),
 }
 
-impl From<u64> for MacsecCipherId {
+impl From<u64> for MacSecCipherId {
     fn from(value: u64) -> Self {
         match value {
             MACSEC_CIPHER_ID_GCM_AES_128 => Self::GcmAes128,
@@ -83,14 +83,14 @@ impl From<u64> for MacsecCipherId {
     }
 }
 
-impl From<MacsecCipherId> for u64 {
-    fn from(value: MacsecCipherId) -> Self {
+impl From<MacSecCipherId> for u64 {
+    fn from(value: MacSecCipherId) -> Self {
         match value {
-            MacsecCipherId::GcmAes128 => MACSEC_CIPHER_ID_GCM_AES_128,
-            MacsecCipherId::GcmAes256 => MACSEC_CIPHER_ID_GCM_AES_256,
-            MacsecCipherId::GcmAesXpn128 => MACSEC_CIPHER_ID_GCM_AES_XPN_128,
-            MacsecCipherId::GcmAesXpn256 => MACSEC_CIPHER_ID_GCM_AES_XPN_256,
-            MacsecCipherId::Other(value) => value,
+            MacSecCipherId::GcmAes128 => MACSEC_CIPHER_ID_GCM_AES_128,
+            MacSecCipherId::GcmAes256 => MACSEC_CIPHER_ID_GCM_AES_256,
+            MacSecCipherId::GcmAesXpn128 => MACSEC_CIPHER_ID_GCM_AES_XPN_128,
+            MacSecCipherId::GcmAesXpn256 => MACSEC_CIPHER_ID_GCM_AES_XPN_256,
+            MacSecCipherId::Other(value) => value,
         }
     }
 }
@@ -99,14 +99,14 @@ impl From<MacsecCipherId> for u64 {
 /// `enum macsec_validation_type` of the kernel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum MacsecValidate {
+pub enum MacSecValidate {
     Disabled,
     Check,
     Strict,
     Other(u8),
 }
 
-impl From<u8> for MacsecValidate {
+impl From<u8> for MacSecValidate {
     fn from(value: u8) -> Self {
         match value {
             MACSEC_VALIDATE_DISABLED => Self::Disabled,
@@ -117,13 +117,13 @@ impl From<u8> for MacsecValidate {
     }
 }
 
-impl From<MacsecValidate> for u8 {
-    fn from(value: MacsecValidate) -> Self {
+impl From<MacSecValidate> for u8 {
+    fn from(value: MacSecValidate) -> Self {
         match value {
-            MacsecValidate::Disabled => MACSEC_VALIDATE_DISABLED,
-            MacsecValidate::Check => MACSEC_VALIDATE_CHECK,
-            MacsecValidate::Strict => MACSEC_VALIDATE_STRICT,
-            MacsecValidate::Other(value) => value,
+            MacSecValidate::Disabled => MACSEC_VALIDATE_DISABLED,
+            MacSecValidate::Check => MACSEC_VALIDATE_CHECK,
+            MacSecValidate::Strict => MACSEC_VALIDATE_STRICT,
+            MacSecValidate::Other(value) => value,
         }
     }
 }
@@ -132,14 +132,14 @@ impl From<MacsecValidate> for u8 {
 /// kernel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum MacsecOffload {
+pub enum MacSecOffload {
     Off,
     Phy,
     Mac,
     Other(u8),
 }
 
-impl From<u8> for MacsecOffload {
+impl From<u8> for MacSecOffload {
     fn from(value: u8) -> Self {
         match value {
             MACSEC_OFFLOAD_OFF => Self::Off,
@@ -150,13 +150,13 @@ impl From<u8> for MacsecOffload {
     }
 }
 
-impl From<MacsecOffload> for u8 {
-    fn from(value: MacsecOffload) -> Self {
+impl From<MacSecOffload> for u8 {
+    fn from(value: MacSecOffload) -> Self {
         match value {
-            MacsecOffload::Off => MACSEC_OFFLOAD_OFF,
-            MacsecOffload::Phy => MACSEC_OFFLOAD_PHY,
-            MacsecOffload::Mac => MACSEC_OFFLOAD_MAC,
-            MacsecOffload::Other(value) => value,
+            MacSecOffload::Off => MACSEC_OFFLOAD_OFF,
+            MacSecOffload::Phy => MACSEC_OFFLOAD_PHY,
+            MacSecOffload::Mac => MACSEC_OFFLOAD_MAC,
+            MacSecOffload::Other(value) => value,
         }
     }
 }
@@ -173,22 +173,22 @@ const MACSEC_ATTR_OFFLOAD: u16 = 9;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum MacsecAttribute {
+pub enum MacSecAttribute {
     IfIndex(u32),
-    RxScConfig(Vec<MacsecRxScAttribute>),
-    SaConfig(Vec<MacsecSaAttribute>),
-    Secy(Vec<MacsecSecyAttribute>),
+    RxScConfig(Vec<MacSecRxScAttribute>),
+    SaConfig(Vec<MacSecSaAttribute>),
+    Secy(Vec<MacSecSecyAttribute>),
     /// The TX SAs of the TX SC, one attribute list per SA.
-    TxSaList(Vec<Vec<MacsecSaAttribute>>),
+    TxSaList(Vec<Vec<MacSecSaAttribute>>),
     /// The RX SCs, one attribute list per RX SC.
-    RxScList(Vec<Vec<MacsecRxScAttribute>>),
-    TxScStats(Vec<MacsecTxScStatsAttribute>),
-    SecyStats(Vec<MacsecSecyStatsAttribute>),
-    Offload(Vec<MacsecOffloadAttribute>),
+    RxScList(Vec<Vec<MacSecRxScAttribute>>),
+    TxScStats(Vec<MacSecTxScStatsAttribute>),
+    SecyStats(Vec<MacSecSecyStatsAttribute>),
+    Offload(Vec<MacSecOffloadAttribute>),
     Other(DefaultNla),
 }
 
-impl Nla for MacsecAttribute {
+impl Nla for MacSecAttribute {
     fn kind(&self) -> u16 {
         match self {
             Self::IfIndex(_) => MACSEC_ATTR_IFINDEX,
@@ -210,8 +210,8 @@ impl Nla for MacsecAttribute {
             Self::RxScConfig(attrs) => attrs.as_slice().emit_nested(out)?,
             Self::SaConfig(attrs) => attrs.as_slice().emit_nested(out)?,
             Self::Secy(attrs) => attrs.as_slice().emit_nested(out)?,
-            Self::TxSaList(list) => MacsecNlaList(list).emit_nested(out)?,
-            Self::RxScList(list) => MacsecNlaList(list).emit_nested(out)?,
+            Self::TxSaList(list) => MacSecNlaList(list).emit_nested(out)?,
+            Self::RxScList(list) => MacSecNlaList(list).emit_nested(out)?,
             Self::TxScStats(attrs) => attrs.as_slice().emit_nested(out)?,
             Self::SecyStats(attrs) => attrs.as_slice().emit_nested(out)?,
             Self::Offload(attrs) => attrs.as_slice().emit_nested(out)?,
@@ -221,7 +221,7 @@ impl Nla for MacsecAttribute {
     }
 }
 
-impl<'a> Parseable<NlaBuffer<'a>> for MacsecAttribute {
+impl<'a> Parseable<NlaBuffer<'a>> for MacSecAttribute {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
         Ok(match buf.kind_bare() {
@@ -250,7 +250,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecAttribute {
     }
 }
 
-impl AttributeSet for MacsecAttribute {
+impl AttributeSet for MacSecAttribute {
     const PAD: Option<u16> = None;
 }
 
@@ -259,14 +259,14 @@ impl AttributeSet for MacsecAttribute {
 // in the list, starting from 1, as attribute kind. The public API exposes
 // these lists as vectors of attribute lists, and we use this struct for
 // serialization.
-struct MacsecNlaList<'a, T>(&'a [Vec<T>]);
+struct MacSecNlaList<'a, T>(&'a [Vec<T>]);
 
-struct MacsecNlaListEntry<'a, T> {
+struct MacSecNlaListEntry<'a, T> {
     index: u16,
     attributes: &'a [T],
 }
 
-impl<T: Nla> Nla for MacsecNlaListEntry<'_, T> {
+impl<T: Nla> Nla for MacSecNlaListEntry<'_, T> {
     fn kind(&self) -> u16 {
         self.index
     }
@@ -276,13 +276,13 @@ impl<T: Nla> Nla for MacsecNlaListEntry<'_, T> {
     }
 }
 
-impl<T: Nla> Emitable for MacsecNlaList<'_, T> {
+impl<T: Nla> Emitable for MacSecNlaList<'_, T> {
     fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         for (i, attributes) in self.0.iter().enumerate() {
             let index = u16::try_from(i + 1).map_err(|_| {
                 EncodeError::too_large("too many MACsec nested list entries")
             })?;
-            MacsecNlaListEntry {
+            MacSecNlaListEntry {
                 index,
                 attributes: attributes.as_slice(),
             }
@@ -313,37 +313,37 @@ where
 /// `ip macsec show`:
 ///
 /// ```
-/// use netlink_packet_macsec::MacsecSci;
+/// use netlink_packet_macsec::MacSecSci;
 ///
-/// let sci = MacsecSci::new([0x0e, 0xd1, 0x49, 0x08, 0x27, 0x84], 1);
+/// let sci = MacSecSci::new([0x0e, 0xd1, 0x49, 0x08, 0x27, 0x84], 1);
 /// assert_eq!(u64::from(sci), 0x0ed1490827840001);
-/// assert_eq!(MacsecSci::from(0x0ed1490827840001), sci);
+/// assert_eq!(MacSecSci::from(0x0ed1490827840001), sci);
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
-pub struct MacsecSci {
+pub struct MacSecSci {
     /// The MAC address of the system transmitting on the secure channel.
     pub address: [u8; 6],
     /// The port number of the secure channel.
     pub port: u16,
 }
 
-impl MacsecSci {
+impl MacSecSci {
     /// Create an SCI from a MAC address and a port number.
     pub const fn new(address: [u8; 6], port: u16) -> Self {
         Self { address, port }
     }
 }
 
-impl From<u64> for MacsecSci {
+impl From<u64> for MacSecSci {
     fn from(sci: u64) -> Self {
         let [a0, a1, a2, a3, a4, a5, p0, p1] = sci.to_be_bytes();
         Self::new([a0, a1, a2, a3, a4, a5], u16::from_be_bytes([p0, p1]))
     }
 }
 
-impl From<MacsecSci> for u64 {
-    fn from(sci: MacsecSci) -> Self {
+impl From<MacSecSci> for u64 {
+    fn from(sci: MacSecSci) -> Self {
         let [a0, a1, a2, a3, a4, a5] = sci.address;
         let [p0, p1] = sci.port.to_be_bytes();
         u64::from_be_bytes([a0, a1, a2, a3, a4, a5, p0, p1])
@@ -367,16 +367,16 @@ const MACSEC_SECY_ATTR_PAD: u16 = 14;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum MacsecSecyAttribute {
-    Sci(MacsecSci),
+pub enum MacSecSecyAttribute {
+    Sci(MacSecSci),
     EncodingSa(u8),
     Window(u32),
-    CipherSuite(MacsecCipherId),
+    CipherSuite(MacSecCipherId),
     IcvLen(u8),
     Protect(bool),
     ReplayProtect(bool),
     Oper(bool),
-    Validate(MacsecValidate),
+    Validate(MacSecValidate),
     Encrypt(bool),
     IncSci(bool),
     Es(bool),
@@ -384,7 +384,7 @@ pub enum MacsecSecyAttribute {
     Other(DefaultNla),
 }
 
-impl Nla for MacsecSecyAttribute {
+impl Nla for MacSecSecyAttribute {
     fn kind(&self) -> u16 {
         match self {
             Self::Sci(_) => MACSEC_SECY_ATTR_SCI,
@@ -424,7 +424,7 @@ impl Nla for MacsecSecyAttribute {
     }
 }
 
-impl<'a> Parseable<NlaBuffer<'a>> for MacsecSecyAttribute {
+impl<'a> Parseable<NlaBuffer<'a>> for MacSecSecyAttribute {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
         Ok(match buf.kind_bare() {
@@ -488,7 +488,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecSecyAttribute {
     }
 }
 
-impl AttributeSet for MacsecSecyAttribute {
+impl AttributeSet for MacSecSecyAttribute {
     const PAD: Option<u16> = Some(MACSEC_SECY_ATTR_PAD);
 }
 
@@ -500,16 +500,16 @@ const MACSEC_RXSC_ATTR_PAD: u16 = 5;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum MacsecRxScAttribute {
-    Sci(MacsecSci),
+pub enum MacSecRxScAttribute {
+    Sci(MacSecSci),
     Active(bool),
     /// The RX SAs of the RX SC, one attribute list per SA.
-    SaList(Vec<Vec<MacsecSaAttribute>>),
-    Stats(Vec<MacsecRxScStatsAttribute>),
+    SaList(Vec<Vec<MacSecSaAttribute>>),
+    Stats(Vec<MacSecRxScStatsAttribute>),
     Other(DefaultNla),
 }
 
-impl Nla for MacsecRxScAttribute {
+impl Nla for MacSecRxScAttribute {
     fn kind(&self) -> u16 {
         match self {
             Self::Sci(_) => MACSEC_RXSC_ATTR_SCI,
@@ -524,7 +524,7 @@ impl Nla for MacsecRxScAttribute {
         match self {
             Self::Sci(value) => append_u64_be(out, u64::from(*value)),
             Self::Active(value) => out.push(u8::from(*value)),
-            Self::SaList(list) => MacsecNlaList(list).emit_nested(out)?,
+            Self::SaList(list) => MacSecNlaList(list).emit_nested(out)?,
             Self::Stats(attrs) => attrs.as_slice().emit_nested(out)?,
             Self::Other(nla) => return nla.emit_value(out),
         }
@@ -532,7 +532,7 @@ impl Nla for MacsecRxScAttribute {
     }
 }
 
-impl<'a> Parseable<NlaBuffer<'a>> for MacsecRxScAttribute {
+impl<'a> Parseable<NlaBuffer<'a>> for MacSecRxScAttribute {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
         Ok(match buf.kind_bare() {
@@ -555,7 +555,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecRxScAttribute {
     }
 }
 
-impl AttributeSet for MacsecRxScAttribute {
+impl AttributeSet for MacSecRxScAttribute {
     const PAD: Option<u16> = Some(MACSEC_RXSC_ATTR_PAD);
 }
 
@@ -574,9 +574,9 @@ const MACSEC_SALT_LEN: usize = 12;
 
 /// A 128-bit MACsec key identifier.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct MacsecKeyId([u8; MACSEC_KEYID_LEN]);
+pub struct MacSecKeyId([u8; MACSEC_KEYID_LEN]);
 
-impl MacsecKeyId {
+impl MacSecKeyId {
     /// The length of a MACsec key identifier.
     pub const LEN: usize = MACSEC_KEYID_LEN;
 
@@ -591,13 +591,13 @@ impl MacsecKeyId {
     }
 }
 
-impl From<[u8; MacsecKeyId::LEN]> for MacsecKeyId {
+impl From<[u8; MacSecKeyId::LEN]> for MacSecKeyId {
     fn from(bytes: [u8; Self::LEN]) -> Self {
         Self::new(bytes)
     }
 }
 
-impl TryFrom<&[u8]> for MacsecKeyId {
+impl TryFrom<&[u8]> for MacSecKeyId {
     type Error = DecodeError;
 
     fn try_from(bytes: &[u8]) -> Result<Self, Self::Error> {
@@ -614,9 +614,9 @@ impl TryFrom<&[u8]> for MacsecKeyId {
 /// the array it was created from or the netlink buffers it was parsed from
 /// or emitted to, are not wiped.
 #[derive(Clone, Default, PartialEq, Eq)]
-pub struct MacsecSalt([u8; MACSEC_SALT_LEN]);
+pub struct MacSecSalt([u8; MACSEC_SALT_LEN]);
 
-impl MacsecSalt {
+impl MacSecSalt {
     /// The length of a MACsec XPN salt.
     pub const LEN: usize = MACSEC_SALT_LEN;
 
@@ -631,13 +631,13 @@ impl MacsecSalt {
     }
 }
 
-impl From<[u8; MacsecSalt::LEN]> for MacsecSalt {
+impl From<[u8; MacSecSalt::LEN]> for MacSecSalt {
     fn from(bytes: [u8; Self::LEN]) -> Self {
         Self::new(bytes)
     }
 }
 
-impl TryFrom<&[u8]> for MacsecSalt {
+impl TryFrom<&[u8]> for MacSecSalt {
     type Error = DecodeError;
 
     fn try_from(bytes: &[u8]) -> Result<Self, Self::Error> {
@@ -648,13 +648,13 @@ impl TryFrom<&[u8]> for MacsecSalt {
     }
 }
 
-impl fmt::Debug for MacsecSalt {
+impl fmt::Debug for MacSecSalt {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("MacsecSalt([REDACTED])")
+        f.write_str("MacSecSalt([REDACTED])")
     }
 }
 
-impl Drop for MacsecSalt {
+impl Drop for MacSecSalt {
     fn drop(&mut self) {
         self.0.zeroize();
     }
@@ -670,9 +670,9 @@ impl Drop for MacsecSalt {
 /// The key is wiped from memory when dropped. Copies made elsewhere, like
 /// the netlink buffers it was parsed from or emitted to, are not wiped.
 #[derive(Clone, PartialEq, Eq)]
-pub struct MacsecKey(Vec<u8>);
+pub struct MacSecKey(Vec<u8>);
 
-impl MacsecKey {
+impl MacSecKey {
     /// Create a key from its wire representation.
     pub fn new(bytes: Vec<u8>) -> Self {
         Self(bytes)
@@ -684,19 +684,19 @@ impl MacsecKey {
     }
 }
 
-impl From<Vec<u8>> for MacsecKey {
+impl From<Vec<u8>> for MacSecKey {
     fn from(bytes: Vec<u8>) -> Self {
         Self::new(bytes)
     }
 }
 
-impl fmt::Debug for MacsecKey {
+impl fmt::Debug for MacSecKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("MacsecKey([REDACTED])")
+        f.write_str("MacSecKey([REDACTED])")
     }
 }
 
-impl Drop for MacsecKey {
+impl Drop for MacSecKey {
     fn drop(&mut self) {
         self.0.zeroize();
     }
@@ -704,20 +704,20 @@ impl Drop for MacsecKey {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum MacsecSaAttribute {
+pub enum MacSecSaAttribute {
     An(u8),
     Active(bool),
     Pn32(u32),
     Pn64(u64),
-    Key(MacsecKey),
-    KeyId(MacsecKeyId),
-    Stats(Vec<MacsecSaStatsAttribute>),
+    Key(MacSecKey),
+    KeyId(MacSecKeyId),
+    Stats(Vec<MacSecSaStatsAttribute>),
     Ssci(u32),
-    Salt(MacsecSalt),
+    Salt(MacSecSalt),
     Other(DefaultNla),
 }
 
-impl Nla for MacsecSaAttribute {
+impl Nla for MacSecSaAttribute {
     fn kind(&self) -> u16 {
         match self {
             Self::An(_) => MACSEC_SA_ATTR_AN,
@@ -749,7 +749,7 @@ impl Nla for MacsecSaAttribute {
     }
 }
 
-impl<'a> Parseable<NlaBuffer<'a>> for MacsecSaAttribute {
+impl<'a> Parseable<NlaBuffer<'a>> for MacSecSaAttribute {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
         Ok(match buf.kind_bare() {
@@ -772,9 +772,9 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecSaAttribute {
                     )
                 }
             }
-            MACSEC_SA_ATTR_KEY => Self::Key(MacsecKey::new(payload.to_vec())),
+            MACSEC_SA_ATTR_KEY => Self::Key(MacSecKey::new(payload.to_vec())),
             MACSEC_SA_ATTR_KEYID => Self::KeyId(
-                MacsecKeyId::try_from(payload)
+                MacSecKeyId::try_from(payload)
                     .context("invalid MACSEC_SA_ATTR_KEYID")?,
             ),
             MACSEC_SA_ATTR_STATS => Self::Stats(parse_attributes(payload)?),
@@ -782,7 +782,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecSaAttribute {
                 parse_u32_be(payload).context("invalid MACSEC_SA_ATTR_SSCI")?,
             ),
             MACSEC_SA_ATTR_SALT => Self::Salt(
-                MacsecSalt::try_from(payload)
+                MacSecSalt::try_from(payload)
                     .context("invalid MACSEC_SA_ATTR_SALT")?,
             ),
             kind => Self::Other(
@@ -793,7 +793,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecSaAttribute {
     }
 }
 
-impl AttributeSet for MacsecSaAttribute {
+impl AttributeSet for MacSecSaAttribute {
     const PAD: Option<u16> = Some(MACSEC_SA_ATTR_PAD);
 }
 
@@ -802,12 +802,12 @@ const MACSEC_OFFLOAD_ATTR_PAD: u16 = 2;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum MacsecOffloadAttribute {
-    Type(MacsecOffload),
+pub enum MacSecOffloadAttribute {
+    Type(MacSecOffload),
     Other(DefaultNla),
 }
 
-impl Nla for MacsecOffloadAttribute {
+impl Nla for MacSecOffloadAttribute {
     fn kind(&self) -> u16 {
         match self {
             Self::Type(_) => MACSEC_OFFLOAD_ATTR_TYPE,
@@ -824,7 +824,7 @@ impl Nla for MacsecOffloadAttribute {
     }
 }
 
-impl<'a> Parseable<NlaBuffer<'a>> for MacsecOffloadAttribute {
+impl<'a> Parseable<NlaBuffer<'a>> for MacSecOffloadAttribute {
     fn parse(buf: &NlaBuffer<'a>) -> Result<Self, DecodeError> {
         let payload = buf.value();
         Ok(match buf.kind_bare() {
@@ -842,7 +842,7 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecOffloadAttribute {
     }
 }
 
-impl AttributeSet for MacsecOffloadAttribute {
+impl AttributeSet for MacSecOffloadAttribute {
     const PAD: Option<u16> = Some(MACSEC_OFFLOAD_ATTR_PAD);
 }
 
@@ -921,7 +921,7 @@ const MACSEC_RXSC_STATS_ATTR_IN_PKTS_UNUSED_SA: u16 = 10;
 const MACSEC_RXSC_STATS_ATTR_PAD: u16 = 11;
 
 stats_attribute!(
-    MacsecRxScStatsAttribute,
+    MacSecRxScStatsAttribute,
     u64,
     parse_u64,
     append_u64,
@@ -947,7 +947,7 @@ const MACSEC_SA_STATS_ATTR_OUT_PKTS_PROTECTED: u16 = 6;
 const MACSEC_SA_STATS_ATTR_OUT_PKTS_ENCRYPTED: u16 = 7;
 
 stats_attribute!(
-    MacsecSaStatsAttribute,
+    MacSecSaStatsAttribute,
     u32,
     parse_u32,
     append_u32,
@@ -968,7 +968,7 @@ const MACSEC_TXSC_STATS_ATTR_OUT_OCTETS_ENCRYPTED: u16 = 4;
 const MACSEC_TXSC_STATS_ATTR_PAD: u16 = 5;
 
 stats_attribute!(
-    MacsecTxScStatsAttribute,
+    MacSecTxScStatsAttribute,
     u64,
     parse_u64,
     append_u64,
@@ -990,7 +990,7 @@ const MACSEC_SECY_STATS_ATTR_IN_PKTS_OVERRUN: u16 = 8;
 const MACSEC_SECY_STATS_ATTR_PAD: u16 = 9;
 
 stats_attribute!(
-    MacsecSecyStatsAttribute,
+    MacSecSecyStatsAttribute,
     u64,
     parse_u64,
     append_u64,

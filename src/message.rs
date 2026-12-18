@@ -5,7 +5,7 @@ use netlink_packet_core::{
 };
 use netlink_packet_generic::{GenlFamily, GenlHeader};
 
-use crate::{MacsecAttribute, attribute::parse_attributes};
+use crate::{MacSecAttribute, attribute::parse_attributes};
 
 const MACSEC_GENL_NAME: &str = "macsec";
 const MACSEC_GENL_VERSION: u8 = 1;
@@ -26,7 +26,7 @@ const MACSEC_CMD_UPD_OFFLOAD: u8 = 10;
 /// `enum macsec_nl_commands` of the kernel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum MacsecCmd {
+pub enum MacSecCmd {
     #[default]
     GetTxSc,
     AddRxSc,
@@ -42,7 +42,7 @@ pub enum MacsecCmd {
     Other(u8),
 }
 
-impl From<u8> for MacsecCmd {
+impl From<u8> for MacSecCmd {
     fn from(value: u8) -> Self {
         match value {
             MACSEC_CMD_GET_TXSC => Self::GetTxSc,
@@ -61,51 +61,51 @@ impl From<u8> for MacsecCmd {
     }
 }
 
-impl From<MacsecCmd> for u8 {
-    fn from(value: MacsecCmd) -> Self {
+impl From<MacSecCmd> for u8 {
+    fn from(value: MacSecCmd) -> Self {
         match value {
-            MacsecCmd::GetTxSc => MACSEC_CMD_GET_TXSC,
-            MacsecCmd::AddRxSc => MACSEC_CMD_ADD_RXSC,
-            MacsecCmd::DeleteRxSc => MACSEC_CMD_DEL_RXSC,
-            MacsecCmd::UpdateRxSc => MACSEC_CMD_UPD_RXSC,
-            MacsecCmd::AddTxSa => MACSEC_CMD_ADD_TXSA,
-            MacsecCmd::DeleteTxSa => MACSEC_CMD_DEL_TXSA,
-            MacsecCmd::UpdateTxSa => MACSEC_CMD_UPD_TXSA,
-            MacsecCmd::AddRxSa => MACSEC_CMD_ADD_RXSA,
-            MacsecCmd::DeleteRxSa => MACSEC_CMD_DEL_RXSA,
-            MacsecCmd::UpdateRxSa => MACSEC_CMD_UPD_RXSA,
-            MacsecCmd::UpdateOffload => MACSEC_CMD_UPD_OFFLOAD,
-            MacsecCmd::Other(value) => value,
+            MacSecCmd::GetTxSc => MACSEC_CMD_GET_TXSC,
+            MacSecCmd::AddRxSc => MACSEC_CMD_ADD_RXSC,
+            MacSecCmd::DeleteRxSc => MACSEC_CMD_DEL_RXSC,
+            MacSecCmd::UpdateRxSc => MACSEC_CMD_UPD_RXSC,
+            MacSecCmd::AddTxSa => MACSEC_CMD_ADD_TXSA,
+            MacSecCmd::DeleteTxSa => MACSEC_CMD_DEL_TXSA,
+            MacSecCmd::UpdateTxSa => MACSEC_CMD_UPD_TXSA,
+            MacSecCmd::AddRxSa => MACSEC_CMD_ADD_RXSA,
+            MacSecCmd::DeleteRxSa => MACSEC_CMD_DEL_RXSA,
+            MacSecCmd::UpdateRxSa => MACSEC_CMD_UPD_RXSA,
+            MacSecCmd::UpdateOffload => MACSEC_CMD_UPD_OFFLOAD,
+            MacSecCmd::Other(value) => value,
         }
     }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct MacsecMessage {
-    pub cmd: MacsecCmd,
-    pub attributes: Vec<MacsecAttribute>,
+pub struct MacSecMessage {
+    pub cmd: MacSecCmd,
+    pub attributes: Vec<MacSecAttribute>,
 }
 
-impl MacsecMessage {
-    pub fn new(cmd: MacsecCmd) -> Self {
+impl MacSecMessage {
+    pub fn new(cmd: MacSecCmd) -> Self {
         Self::from_parts(cmd, Vec::new())
     }
 
     pub fn from_parts(
-        cmd: MacsecCmd,
-        attributes: Vec<MacsecAttribute>,
+        cmd: MacSecCmd,
+        attributes: Vec<MacSecAttribute>,
     ) -> Self {
         Self { cmd, attributes }
     }
 
-    pub fn with_attributes(mut self, attributes: Vec<MacsecAttribute>) -> Self {
+    pub fn with_attributes(mut self, attributes: Vec<MacSecAttribute>) -> Self {
         self.attributes = attributes;
         self
     }
 }
 
-impl GenlFamily for MacsecMessage {
+impl GenlFamily for MacSecMessage {
     fn family_name() -> &'static str {
         MACSEC_GENL_NAME
     }
@@ -119,13 +119,13 @@ impl GenlFamily for MacsecMessage {
     }
 }
 
-impl Emitable for MacsecMessage {
+impl Emitable for MacSecMessage {
     fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         self.attributes.as_slice().emit_nested(out)
     }
 }
 
-impl ParseableParametrized<[u8], GenlHeader> for MacsecMessage {
+impl ParseableParametrized<[u8], GenlHeader> for MacSecMessage {
     fn parse_with_param(
         buf: &[u8],
         header: GenlHeader,

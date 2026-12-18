@@ -9,13 +9,13 @@
 //!
 //! ```no_run
 //! use netlink_packet_macsec::{
-//!     MacsecAttribute, MacsecCmd, MacsecMessage, MacsecSci,
-//!     MacsecSecyAttribute,
+//!     MacSecAttribute, MacSecCmd, MacSecMessage, MacSecSci,
+//!     MacSecSecyAttribute,
 //! };
 //!
-//! let sci = MacsecSci::new([0x0e, 0xd1, 0x49, 0x08, 0x27, 0x84], 1);
-//! let message = MacsecMessage::new(MacsecCmd::GetTxSc).with_attributes(vec![
-//!     MacsecAttribute::Secy(vec![MacsecSecyAttribute::Sci(sci)]),
+//! let sci = MacSecSci::new([0x0e, 0xd1, 0x49, 0x08, 0x27, 0x84], 1);
+//! let message = MacSecMessage::new(MacSecCmd::GetTxSc).with_attributes(vec![
+//!     MacSecAttribute::Secy(vec![MacSecSecyAttribute::Sci(sci)]),
 //! ]);
 //! ```
 
@@ -27,10 +27,10 @@ mod message;
 mod test;
 
 pub use attribute::{
-    MacsecAttribute, MacsecCipherId, MacsecKey, MacsecKeyId, MacsecOffload,
-    MacsecOffloadAttribute, MacsecRxScAttribute, MacsecRxScStatsAttribute,
-    MacsecSaAttribute, MacsecSaStatsAttribute, MacsecSalt, MacsecSci,
-    MacsecSecyAttribute, MacsecSecyStatsAttribute, MacsecTxScStatsAttribute,
-    MacsecValidate,
+    MacSecAttribute, MacSecCipherId, MacSecKey, MacSecKeyId, MacSecOffload,
+    MacSecOffloadAttribute, MacSecRxScAttribute, MacSecRxScStatsAttribute,
+    MacSecSaAttribute, MacSecSaStatsAttribute, MacSecSalt, MacSecSci,
+    MacSecSecyAttribute, MacSecSecyStatsAttribute, MacSecTxScStatsAttribute,
+    MacSecValidate,
 };
-pub use message::{MacsecCmd, MacsecMessage};
+pub use message::{MacSecCmd, MacSecMessage};
