@@ -303,6 +303,53 @@ where
     Ok(list)
 }
 
+/// A MACsec secure channel identifier (SCI).
+///
+/// An SCI is made of the MAC address of the system transmitting on the
+/// secure channel and of a port number. On the wire, it is the MAC address
+/// followed by the port number in network byte order, on every host.
+///
+/// It converts from and to `u64` in network byte order, the form printed by
+/// `ip macsec show`:
+///
+/// ```
+/// use netlink_packet_macsec::MacsecSci;
+///
+/// let sci = MacsecSci::new([0x0e, 0xd1, 0x49, 0x08, 0x27, 0x84], 1);
+/// assert_eq!(u64::from(sci), 0x0ed1490827840001);
+/// assert_eq!(MacsecSci::from(0x0ed1490827840001), sci);
+/// ```
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
+pub struct MacsecSci {
+    /// The MAC address of the system transmitting on the secure channel.
+    pub address: [u8; 6],
+    /// The port number of the secure channel.
+    pub port: u16,
+}
+
+impl MacsecSci {
+    /// Create an SCI from a MAC address and a port number.
+    pub const fn new(address: [u8; 6], port: u16) -> Self {
+        Self { address, port }
+    }
+}
+
+impl From<u64> for MacsecSci {
+    fn from(sci: u64) -> Self {
+        let [a0, a1, a2, a3, a4, a5, p0, p1] = sci.to_be_bytes();
+        Self::new([a0, a1, a2, a3, a4, a5], u16::from_be_bytes([p0, p1]))
+    }
+}
+
+impl From<MacsecSci> for u64 {
+    fn from(sci: MacsecSci) -> Self {
+        let [a0, a1, a2, a3, a4, a5] = sci.address;
+        let [p0, p1] = sci.port.to_be_bytes();
+        u64::from_be_bytes([a0, a1, a2, a3, a4, a5, p0, p1])
+    }
+}
+
 const MACSEC_SECY_ATTR_SCI: u16 = 1;
 const MACSEC_SECY_ATTR_ENCODING_SA: u16 = 2;
 const MACSEC_SECY_ATTR_WINDOW: u16 = 3;
@@ -321,7 +368,7 @@ const MACSEC_SECY_ATTR_PAD: u16 = 14;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MacsecSecyAttribute {
-    Sci(u64),
+    Sci(MacsecSci),
     EncodingSa(u8),
     Window(u32),
     CipherSuite(MacsecCipherId),
@@ -359,7 +406,7 @@ impl Nla for MacsecSecyAttribute {
 
     fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         match self {
-            Self::Sci(value) => append_u64_be(out, *value),
+            Self::Sci(value) => append_u64_be(out, u64::from(*value)),
             Self::EncodingSa(value) | Self::IcvLen(value) => out.push(*value),
             Self::Protect(value)
             | Self::ReplayProtect(value)
@@ -383,7 +430,8 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecSecyAttribute {
         Ok(match buf.kind_bare() {
             MACSEC_SECY_ATTR_SCI => Self::Sci(
                 parse_u64_be(payload)
-                    .context("invalid MACSEC_SECY_ATTR_SCI")?,
+                    .context("invalid MACSEC_SECY_ATTR_SCI")?
+                    .into(),
             ),
             MACSEC_SECY_ATTR_ENCODING_SA => Self::EncodingSa(
                 parse_u8(payload)
@@ -453,7 +501,7 @@ const MACSEC_RXSC_ATTR_PAD: u16 = 5;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MacsecRxScAttribute {
-    Sci(u64),
+    Sci(MacsecSci),
     Active(bool),
     /// The RX SAs of the RX SC, one attribute list per SA.
     SaList(Vec<Vec<MacsecSaAttribute>>),
@@ -474,7 +522,7 @@ impl Nla for MacsecRxScAttribute {
 
     fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         match self {
-            Self::Sci(value) => append_u64_be(out, *value),
+            Self::Sci(value) => append_u64_be(out, u64::from(*value)),
             Self::Active(value) => out.push(u8::from(*value)),
             Self::SaList(list) => MacsecNlaList(list).emit_nested(out)?,
             Self::Stats(attrs) => attrs.as_slice().emit_nested(out)?,
@@ -490,7 +538,8 @@ impl<'a> Parseable<NlaBuffer<'a>> for MacsecRxScAttribute {
         Ok(match buf.kind_bare() {
             MACSEC_RXSC_ATTR_SCI => Self::Sci(
                 parse_u64_be(payload)
-                    .context("invalid MACSEC_RXSC_ATTR_SCI")?,
+                    .context("invalid MACSEC_RXSC_ATTR_SCI")?
+                    .into(),
             ),
             MACSEC_RXSC_ATTR_ACTIVE => Self::Active(
                 parse_bool(payload)

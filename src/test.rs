@@ -11,7 +11,7 @@ use crate::{
     MacsecAttribute, MacsecCipherId, MacsecCmd, MacsecKey, MacsecKeyId,
     MacsecMessage, MacsecOffload, MacsecOffloadAttribute, MacsecRxScAttribute,
     MacsecRxScStatsAttribute, MacsecSaAttribute, MacsecSaStatsAttribute,
-    MacsecSalt, MacsecSecyAttribute, MacsecValidate,
+    MacsecSalt, MacsecSci, MacsecSecyAttribute, MacsecValidate,
 };
 
 /// Parse `raw` (generic netlink header followed by attributes) and check
@@ -406,13 +406,19 @@ fn test_parse_kernel_reply_with_lists() {
     let expected_rx_sc_list = MacsecAttribute::RxScList(vec![
         vec![
             MacsecRxScAttribute::Active(false),
-            MacsecRxScAttribute::Sci(0x0ed1490827860002),
+            MacsecRxScAttribute::Sci(MacsecSci::new(
+                [0x0e, 0xd1, 0x49, 0x08, 0x27, 0x86],
+                2,
+            )),
             rx_sc_stats.clone(),
             MacsecRxScAttribute::SaList(vec![]),
         ],
         vec![
             MacsecRxScAttribute::Active(true),
-            MacsecRxScAttribute::Sci(0x0ed1490827850001),
+            MacsecRxScAttribute::Sci(MacsecSci::new(
+                [0x0e, 0xd1, 0x49, 0x08, 0x27, 0x85],
+                1,
+            )),
             rx_sc_stats,
             MacsecRxScAttribute::SaList(vec![
                 vec![
@@ -576,7 +582,10 @@ fn test_iproute2_add_rxsc_request() {
             vec![
                 MacsecAttribute::IfIndex(7),
                 MacsecAttribute::RxScConfig(vec![
-                    MacsecRxScAttribute::Sci(0x0ed1490827850001),
+                    MacsecRxScAttribute::Sci(MacsecSci::new(
+                        [0x0e, 0xd1, 0x49, 0x08, 0x27, 0x85],
+                        1,
+                    )),
                     MacsecRxScAttribute::Active(true),
                 ]),
             ],
@@ -613,7 +622,7 @@ fn test_wpa_supplicant_update_rxsa_request() {
             vec![
                 MacsecAttribute::IfIndex(10),
                 MacsecAttribute::RxScConfig(vec![MacsecRxScAttribute::Sci(
-                    0x0ed1490827850001
+                    MacsecSci::new([0x0e, 0xd1, 0x49, 0x08, 0x27, 0x85], 1),
                 )]),
                 MacsecAttribute::SaConfig(vec![
                     MacsecSaAttribute::An(0),

@@ -10,13 +10,13 @@ talk to the kernel, use a netlink generic connection, for example the
 
 ```rust,no_run
 use netlink_packet_macsec::{
-    MacsecAttribute, MacsecCmd, MacsecMessage, MacsecSecyAttribute,
+    MacsecAttribute, MacsecCmd, MacsecMessage, MacsecSci,
+    MacsecSecyAttribute,
 };
 
+let sci = MacsecSci::new([0x0e, 0xd1, 0x49, 0x08, 0x27, 0x84], 1);
 let message = MacsecMessage::new(MacsecCmd::GetTxSc).with_attributes(vec![
-    MacsecAttribute::Secy(vec![
-        MacsecSecyAttribute::Sci(0x0ed1490827840001),
-    ]),
+    MacsecAttribute::Secy(vec![MacsecSecyAttribute::Sci(sci)]),
 ]);
 ```
 
